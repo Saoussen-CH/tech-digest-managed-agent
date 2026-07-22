@@ -28,7 +28,7 @@ stream = client.interactions.create(
     agent=BASE_AGENT,
     input=(
         f"Email today's tech digest to {recipient}. "
-        "Subject: 'Tech Digest – <today's date>'. "
+        "Subject: 'Tech Digest: <today's date>'. "
         "Body: the full digest summary text. Attach /workspace/digest.pdf."
     ),
     environment=environment_id,

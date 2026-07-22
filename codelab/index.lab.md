@@ -239,7 +239,7 @@ cloudshell edit run_digest.py
 
 ### What to add
 
-**TODO 1:** replace `pass` with (ignore TODOs 3, 4 for now — those are for the next step):
+**TODO 1:** replace `pass` with (ignore TODOs 3, 4 for now; those are for the next step):
 
 ```python
     from google import genai
@@ -296,8 +296,8 @@ You should see live output as the agent works:
   [tool] run_code
 Here are the top 5 stories currently on the Hacker News front page, retrieved via the official Hacker News API:
 
-1. **Qwen 3.6 27B is the sweet spot for local development** — 471 points
-2. **.self: A new top-level domain designed to support self-hosting** — 116 points
+1. **Qwen 3.6 27B is the sweet spot for local development** (471 points)
+2. **.self: A new top-level domain designed to support self-hosting** (116 points)
 ...
 Done. environment_id=e3de58774073f75a6ef42924c6ce2e88
 ```

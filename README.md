@@ -20,6 +20,8 @@ download_pdf.py      # Step 3: download digest.pdf from the sandbox
 refine_digest.py     # Step 4: multi-turn: ask the agent to refine the digest
 save_agent.py        # Step 5: save your configured agent by ID
 invoke_agent.py      # Step 5: invoke the saved agent
+send_digest.py       # Step 6: deliver the digest via Gmail MCP
+create_trigger.py    # Step 7: schedule daily runs with triggers
 delete_agent.py      # cleanup helper
 .agents/
   AGENTS.md          # editorial voice loaded into every run

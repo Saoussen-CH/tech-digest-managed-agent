@@ -579,6 +579,113 @@ Done. environment_id=9a1c3e02-...
 
       </google-codelab-step>
     
+      <google-codelab-step label="Send via Gmail MCP" duration="7">
+        <p>The agent has generated the digest and saved it to <code>/workspace/digest.pdf</code>. So far you have downloaded it locally. This step delivers it directly to your inbox by connecting the agent to Gmail through a remote MCP server.</p>
+<p>MCP (Model Context Protocol) is an open standard for connecting agents to external APIs. The agent calls an MCP server the same way it calls built-in tools: by deciding from context that the tool is needed and invoking it. You register the server in the <code>tools</code> list; the agent discovers its capabilities at runtime and uses them.</p>
+<aside class="special"><p><strong>Why MCP instead of a Python function?</strong> You could write a custom function that calls the Gmail API and pass it as a <code>function</code> tool. MCP is the hosted alternative: the server already exposes the Gmail API as callable tools, so you do not write any integration code. Register the URL, inject the auth header, and the agent handles the rest.</p>
+</aside>
+<h2 is-upgraded>Prerequisites</h2>
+<p>Make sure the Gmail API is enabled in your GCP project and your account has the <code>https://www.googleapis.com/auth/gmail.send</code> scope:</p>
+<pre><code language="language-bash" class="language-bash">gcloud auth application-default login --scopes=https://www.googleapis.com/auth/gmail.send
+</code></pre>
+<p>Add your recipient email to <code>.env</code>:</p>
+<pre><code language="language-text" class="language-text">RECIPIENT_EMAIL=you@gmail.com
+</code></pre>
+<h2 is-upgraded>What to fill in</h2>
+<p>Open <code>send_digest.py</code>. It has two TODOs.</p>
+<p><strong>TODO 1:</strong> get a short-lived GCP access token for the Gmail API:</p>
+<pre><code language="language-python" class="language-python">gmail_token = subprocess.check_output(
+    [&#34;gcloud&#34;, &#34;auth&#34;, &#34;print-access-token&#34;], text=True
+).strip()
+</code></pre>
+<p>This is the same pattern used to authenticate Cloud Monitoring and Cloud Logging MCP servers. The token is passed as a header; it is injected by the egress proxy and is never exposed inside the sandbox.</p>
+<p>Remove the <code>raise NotImplementedError</code> line after adding it.</p>
+<p><strong>TODO 2:</strong> add the <code>tools</code> list to <code>interactions.create()</code>:</p>
+<pre><code language="language-python" class="language-python">tools=[
+    {&#34;type&#34;: &#34;code_execution&#34;},
+    {&#34;type&#34;: &#34;google_search&#34;},
+    {&#34;type&#34;: &#34;url_context&#34;},
+    {
+        &#34;type&#34;: &#34;mcp_server&#34;,
+        &#34;name&#34;: &#34;gmail&#34;,
+        &#34;url&#34;: &#34;https://gmail.googleapis.com/mcp&#34;,
+        &#34;headers&#34;: {&#34;Authorization&#34;: f&#34;Bearer {gmail_token}&#34;},
+    },
+],
+</code></pre>
+<aside class="warning"><p><strong>The </strong><strong><code>name</code></strong><strong> field must be strictly lowercase and alphanumeric. </strong><code>"gmail"</code> is correct. <code>"Gmail"</code> or <code>"GMAIL"</code> triggers a generic <code>400 Bad Request</code> with no helpful error message.</p>
+</aside>
+<h2 is-upgraded>What each part does</h2>
+<p>The interaction resumes the same sandbox where the agent already generated <code>digest.pdf</code>. It continues the conversation with <code>previous_interaction_id</code>, so the agent knows what it summarized and where the file is.</p>
+<p><code>"type": "mcp_server"</code> registers the Gmail MCP server as an available tool. The agent discovers its tool list at startup and decides to use <code>send_email</code> (or equivalent) based on the prompt.</p>
+<p><code>"headers"</code> injects the Bearer token into every request the agent makes to <code>gmail.googleapis.com</code>. The token never appears in the sandbox as an environment variable or file.</p>
+<p>The rest of the <code>tools</code> list (<code>code_execution</code>, <code>google_search</code>, <code>url_context</code>) restores the agent&#39;s default built-in tools. When you pass <code>tools</code> explicitly, the defaults are replaced, so you must include them if the agent might need them.</p>
+<h2 is-upgraded>Verify</h2>
+<pre><code language="language-bash" class="language-bash">uv run python send_digest.py
+</code></pre>
+<pre><code language="language-text" class="language-text">Sending digest via Gmail...
+[agent started]
+  [tool] read_file (/workspace/digest.pdf)
+  [tool] gmail (send_email)
+Digest sent to you@gmail.com.
+Digest sent.
+</code></pre>
+<p>Check your inbox. The email should arrive with the digest summary as the body and <code>digest.pdf</code> attached.</p>
+
+
+      </google-codelab-step>
+    
+      <google-codelab-step label="Schedule Daily Runs" duration="5">
+        <p>Every step so far has been triggered manually. Triggers let you schedule the named agent to run automatically on a cron expression. The agent fires at the scheduled time, runs the full digest workflow, and the environment persists between executions so packages installed on the first run are available on every subsequent run.</p>
+<pre><code>Manual:     python run_digest.py     → runs once, now
+Trigger:    client.triggers.create() → runs every morning, automatically
+</code></pre>
+<h2 is-upgraded>What to fill in</h2>
+<p>Open <code>create_trigger.py</code>. It has one TODO.</p>
+<p><strong>TODO 1:</strong> fill in the <code>triggers.create()</code> call:</p>
+<pre><code language="language-python" class="language-python">trigger = client.triggers.create(
+    schedule=&#34;0 9 * * *&#34;,
+    time_zone=&#34;UTC&#34;,
+    display_name=&#34;daily-tech-digest&#34;,
+    interaction={
+        &#34;agent&#34;: &#34;my-digest&#34;,
+        &#34;input&#34;: &#34;&#34;,
+        &#34;environment&#34;: &#34;remote&#34;,
+    },
+)
+</code></pre>
+<aside class="special"><p><strong><code>schedule</code></strong><strong> is a standard cron expression. </strong><code>"0 9 * * *"</code> means 9:00am every day. Adjust to your timezone using <code>time_zone</code> (IANA format, e.g. <code>"America/New_York"</code>, <code>"Europe/Paris"</code>).</p>
+</aside>
+<p><code>"agent": "my-digest"</code> uses the named agent you saved in the previous step. The trigger inherits all its configuration: <code>AGENTS.md</code>, <code>SKILL.md</code>, <code>generate_pdf.py</code>. Nothing else is needed.</p>
+<p><code>"environment": "remote"</code> provisions a fresh sandbox for each execution. The agent installs any packages it needs on the first run; they persist in the environment snapshot and are available on every subsequent run.</p>
+<p>Remove the <code>raise NotImplementedError</code> line after adding the call.</p>
+<h2 is-upgraded>Verify</h2>
+<pre><code language="language-bash" class="language-bash">uv run python create_trigger.py
+</code></pre>
+<pre><code language="language-text" class="language-text">Trigger created: trig_abc123
+Next run:        2026-07-23T09:00:00Z
+</code></pre>
+<p>To check execution history after a run:</p>
+<pre><code language="language-python" class="language-python">executions = client.triggers.list_executions(trigger_id=&#34;trig_abc123&#34;)
+for ex in executions.trigger_executions:
+    print(f&#34;{ex.status}  {ex.start_time}&#34;)
+    interaction = client.interactions.get(id=ex.interaction_id)
+    print(interaction.output_text[:200])
+</code></pre>
+<p>To stop the trigger:</p>
+<pre><code language="language-bash" class="language-bash"># pause (keeps the trigger, stops firing)
+# resume it later with status=&#34;active&#34;
+client.triggers.update(id=&#34;trig_abc123&#34;, status=&#34;paused&#34;)
+
+# or delete it permanently
+client.triggers.delete(id=&#34;trig_abc123&#34;)
+</code></pre>
+<aside class="special"><p><strong>Combining triggers with Gmail MCP.</strong> For a fully automated daily digest that also emails you, the trigger&#39;s <code>interaction</code> would include the <code>tools</code> list with the Gmail MCP server. Because GCP access tokens expire in one hour, use a service account key and exchange it for a token inside the prompt, or pre-bake a long-lived credential via the network <code>transform</code> field in the agent&#39;s <code>base_environment</code>. That pattern is covered in the <a href="https://ai.google.dev/gemini-api/docs/custom-agents#with_network_rules" target="_blank">Managed agents documentation</a>.</p>
+</aside>
+
+
+      </google-codelab-step>
+    
       <google-codelab-step label="Clean Up" duration="2">
         <p>The sandbox auto-expires after 7 days of inactivity. No servers to stop. No containers to delete.</p>
 <p>If you saved an agent config, delete it:</p>
@@ -615,6 +722,14 @@ Done. environment_id=9a1c3e02-...
 </td><td colspan="1" rowspan="1"><p>Persist agent config; invoke by ID, no sources needed</p>
 </td><td colspan="1" rowspan="1"><p><code>agents.create()</code>, <code>agents.list()</code></p>
 </td></tr>
+<tr><td colspan="1" rowspan="1"><p>Send via Gmail MCP</p>
+</td><td colspan="1" rowspan="1"><p>Connect the agent to an external API via MCP; inject auth headers</p>
+</td><td colspan="1" rowspan="1"><p><code>tools=[{"type": "mcp_server", ...}]</code></p>
+</td></tr>
+<tr><td colspan="1" rowspan="1"><p>Schedule daily runs</p>
+</td><td colspan="1" rowspan="1"><p>Run the agent automatically on a cron schedule</p>
+</td><td colspan="1" rowspan="1"><p><code>client.triggers.create(schedule, time_zone, interaction)</code></p>
+</td></tr>
 </table>
 <h2 is-upgraded>Key patterns</h2>
 <ol type="1">
@@ -625,6 +740,8 @@ Done. environment_id=9a1c3e02-...
 <li><strong>Two-dimensional state</strong>: <code>environment_id</code> tracks files and packages; <code>previous_interaction_id</code> tracks conversation context; either can be passed independently</li>
 <li><strong>Snapshot download</strong>: the environment is a full filesystem tar, accessible via the Gemini Files API</li>
 <li><strong>Named agents</strong>: <code>agents.create()</code> bakes config permanently; future calls pass only the agent ID and <code>environment="remote"</code>, with no sources</li>
+<li><strong>MCP servers</strong>: register any external API as an agent tool with <code>type: "mcp_server"</code>; auth headers are injected by the egress proxy and never exposed in the sandbox</li>
+<li><strong>Triggers</strong>: schedule an agent on a cron expression with <code>client.triggers.create()</code>; the environment persists across executions</li>
 </ol>
 <h2 is-upgraded>ADK + Cloud Run vs. Managed Agents: the difference at a glance</h2>
 <table>

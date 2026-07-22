@@ -33,8 +33,8 @@ In this codelab you will build exactly that agent: from an empty function to a w
 ### What you'll need
 
 - Python 3.10+
-- A Gemini API key with billing enabled: [aistudio.google.com/api-keys](https://aistudio.google.com/api-keys)
-- ~$1 of API credit (each full run costs $0.30-$1.30)
+- A Gemini API key: [aistudio.google.com/api-keys](https://aistudio.google.com/api-keys) (free tier included; billing recommended for uninterrupted runs)
+- ~$1 of API credit per full run if on the paid tier ($0.30-$1.30 per run)
 
 ---
 

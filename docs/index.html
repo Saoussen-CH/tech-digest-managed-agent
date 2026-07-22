@@ -654,6 +654,7 @@ Trigger:    client.triggers.create() → runs every morning, automatically
     },
 )
 </code></pre>
+<p>Two optional fields worth knowing about: <code>max_consecutive_failures</code> (default: 5) auto-pauses the trigger after that many failures in a row, and <code>execution_timeout_seconds</code> (default: 600) kills any run that exceeds the limit. The defaults are sensible for a daily digest, but you can tighten them if you want faster alerts on failure.</p>
 <aside class="special"><p><strong><code>schedule</code></strong><strong> is a standard cron expression. </strong><code>"0 9 * * *"</code> means 9:00am every day. Adjust to your timezone using <code>time_zone</code> (IANA format, e.g. <code>"America/New_York"</code>, <code>"Europe/Paris"</code>).</p>
 </aside>
 <p><code>"agent": "my-digest"</code> uses the named agent you saved in the previous step. The trigger inherits all its configuration: <code>AGENTS.md</code>, <code>SKILL.md</code>, <code>generate_pdf.py</code>. Nothing else is needed.</p>

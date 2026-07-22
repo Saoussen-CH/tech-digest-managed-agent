@@ -798,6 +798,8 @@ trigger = client.triggers.create(
 )
 ```
 
+Two optional fields worth knowing about: `max_consecutive_failures` (default: 5) auto-pauses the trigger after that many failures in a row, and `execution_timeout_seconds` (default: 600) kills any run that exceeds the limit. The defaults are sensible for a daily digest, but you can tighten them if you want faster alerts on failure.
+
 > aside positive
 >
 > **`schedule` is a standard cron expression.** `"0 9 * * *"` means 9:00am every day. Adjust to your timezone using `time_zone` (IANA format, e.g. `"America/New_York"`, `"Europe/Paris"`).

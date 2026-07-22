@@ -208,7 +208,7 @@ GEMINI_API_KEY=your-key-here
 
 > aside negative
 >
-> **Billing required.** The Managed agents on the Gemini API charges for token usage. Each full digest run costs ~$0.30-$1.30. Environment compute (CPU, memory, sandbox execution) is free during the preview period. The free tier does not cover the Interactions API: add prepay credits at [aistudio.google.com/billing](https://aistudio.google.com/billing).
+> **Token costs apply.** Each full digest run costs approximately $0.30-$1.30 in Gemini model tokens. Environment compute (CPU, memory, sandbox execution) is free during the preview period. The free tier includes a rate-limited quota for the Interactions API. For higher throughput or uninterrupted runs, add prepay credits at [aistudio.google.com/billing](https://aistudio.google.com/billing). To cap spending on a single run, set `max_total_tokens` in `agent_config` (see the [budget controls docs](https://ai.google.dev/gemini-api/docs/antigravity-agent#budget-controls)).
 
 ### Install dependencies
 
@@ -262,7 +262,7 @@ cloudshell edit run_digest.py
 
 `interactions.create()` is the core call. Four parameters make it work:
 
-- **`agent=BASE_AGENT`**: selects the Antigravity agent (`antigravity-preview-05-2026`), a general-purpose managed agent powered by Gemini 3.5 Flash. It comes with three built-in tools enabled by default: `code_execution` (run Bash, Python, Node.js), `google_search`, and `url_context` (fetch and read web pages). Filesystem tools (`read_file`, `write_file`, `list_files`) are enabled automatically when you pass the `environment` parameter. One call provisions a fully managed Ubuntu environment with Python 3.12, Node.js 22, git, pip, and curl pre-installed. No container to build, no deployment to run.
+- **`agent=BASE_AGENT`**: selects the Antigravity agent (`antigravity-preview-05-2026`), a general-purpose managed agent powered by Gemini 3.6 Flash by default. You can configure the underlying model using `agent_config` (options: `gemini-3.6-flash`, `gemini-3.5-flash`, `gemini-3.5-flash-lite`). It comes with three built-in tools enabled by default: `code_execution` (run Bash, Python, Node.js), `google_search`, and `url_context` (fetch and read web pages). Filesystem tools (`read_file`, `write_file`, `list_files`) are enabled automatically when you pass the `environment` parameter. One call provisions a fully managed Ubuntu environment with Python 3.12, Node.js 22, git, pip, and curl pre-installed. No container to build, no deployment to run.
 - **`input`**: the task for this run. The agent browses Hacker News and reasons about the results.
 - **`environment="remote"`**: provisions a fresh cloud sandbox for this interaction.
 - **`stream=True`**: returns an iterable of events instead of blocking. Without it, the call waits 30-90 seconds and returns all output at once as `interaction.output_text`. With streaming you see the agent reason and act as it happens. Streaming is not an advanced feature here: it is the right default, because a 90-second black box gives you no signal about whether the agent is working or stuck.
@@ -598,6 +598,10 @@ from run_digest import BASE_AGENT, AGENTS_MD, SKILL_MD, GENERATE_PDF_PY
 agent = client.agents.create(
     id="my-digest",
     base_agent=BASE_AGENT,
+    agent_config={
+        "type": "antigravity",
+        "model": "gemini-3.6-flash",
+    },
     description="Daily tech digest with editorial voice and PDF generation.",
     base_environment={
         "type": "remote",

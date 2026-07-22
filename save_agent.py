@@ -14,6 +14,7 @@ except Exception:
     pass
 
 # TODO 1: call client.agents.create() with id="my-digest", base_agent=BASE_AGENT,
+# agent_config={"type": "antigravity", "model": "gemini-3.6-flash"},
 # a description, and base_environment with type="remote" and three inline sources:
 # AGENTS_MD → .agents/AGENTS.md
 # SKILL_MD  → .agents/skills/digest-pdf/SKILL.md

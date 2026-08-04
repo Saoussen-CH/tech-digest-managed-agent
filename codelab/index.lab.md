@@ -841,9 +841,12 @@ Trigger created: trig_abc123
 Next run:        2026-07-23T09:00:00Z
 ```
 
-To check execution history after a run:
+To check execution history after a run, open a Python REPL (`uv run python`) and replace `trig_abc123` with your actual trigger ID:
 
 ```python
+from google import genai
+client = genai.Client()
+
 result = client.triggers.list_executions(trigger_id="trig_abc123")
 executions = dict(result).get("trigger_executions", [])
 for ex in executions:
@@ -853,9 +856,9 @@ for ex in executions:
         print(interaction.output_text[:200])
 ```
 
-To stop the trigger:
+To stop the trigger, run in the same REPL:
 
-```bash
+```python
 # pause (keeps the trigger, stops firing)
 # resume it later with status="active"
 client.triggers.update(id="trig_abc123", status="paused")

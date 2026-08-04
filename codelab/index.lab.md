@@ -267,18 +267,6 @@ cloudshell edit run_digest.py
 - **`environment="remote"`**: provisions a fresh cloud sandbox for this interaction.
 - **`stream=True`**: returns an iterable of events instead of blocking. Without it, the call waits 30-90 seconds and returns all output at once as `interaction.output_text`. With streaming you see the agent reason and act as it happens. Streaming is not an advanced feature here: it is the right default, because a 90-second black box gives you no signal about whether the agent is working or stuck.
 
-**What you just provisioned:** every `interactions.create()` call boots a dedicated sandbox:
-
-| Component | Specification |
-|---|---|
-| Operating System | Isolated Ubuntu Linux environment |
-| Pre-installed Runtimes | Python 3.12, Node.js 22, Bash |
-| Compute | 4 CPU cores, 16 GB RAM |
-| Context Management | Auto-compaction triggers at ~135k tokens |
-| Networking | Outbound web access via Egress Proxy |
-
-The agent can install any package with `pip` or `npm`, read and write files, and make outbound web requests. Your machine and credentials are never touched.
-
 **`environment_id`** is a handle to the sandbox that just ran. After `interaction.completed`, the sandbox does not shut down: it stays alive for up to 7 days. The `environment_id` is how you get back to it. Pass it to a second `interactions.create()` call and the agent resumes on the same filesystem, with the same files and installed packages, as if it never left. The next step uses it to download the PDF without re-running the agent, and the step after that uses it to continue the conversation.
 
 **`interaction_id`** is a handle to the conversation turn that just completed. Pass it as `previous_interaction_id` in the next call and the agent has full memory of what it said and did in this turn.
@@ -379,16 +367,13 @@ Now make two more changes inside `run_digest()`:
         },
 ```
 
-**TODO 4:** add these lines right after `print(f"\nDone. environment_id={environment_id}")`:
+**TODO 4:** add this line right after `print(f"\nDone. environment_id={environment_id}")`:
 
 ```python
-    set_key(".env", "ENVIRONMENT_ID", environment_id)
-    set_key(".env", "INTERACTION_ID", interaction_id)
+    save_env(ENVIRONMENT_ID=environment_id, INTERACTION_ID=interaction_id)
 ```
 
-(`set_key` is already imported at the top of `run_digest.py`.)
-
-This writes both IDs to `.env` during this run, so the next step can download the PDF without re-running the agent.
+`save_env` is already defined in `run_digest.py`. It writes both IDs to `.env` so the next step can download the PDF without re-running the agent.
 
 ### What each source does
 
@@ -452,7 +437,7 @@ The agent wrote `digest.pdf` to `/workspace/digest.pdf` inside the sandbox. The 
 
 > aside positive
 >
-> **In a real project**, the download would live inside `run_digest()` right after the event loop (same run, same `environment_id`, no separate file). In this codelab it lives in `download_pdf.py` so you can re-download without re-running the agent. The `set_key` lines you added in the previous step write both IDs to `.env` automatically, so this file can read them straight away.
+> **In a real project**, the download would live inside `run_digest()` right after the event loop (same run, same `environment_id`, no separate file). In this codelab it lives in `download_pdf.py` so you can re-download without re-running the agent. The `save_env()` call you added in the previous step writes both IDs to `.env` automatically, so this file can read them straight away.
 
 Install `requests` if needed:
 
@@ -650,7 +635,7 @@ Open `invoke_agent.py`. It calls the saved agent by ID with no sources:
 ```python
 stream = client.interactions.create(
     agent="my-digest",
-    input="",
+    input="Generate the digest.",
     stream=True,
     environment="remote",
 )
@@ -677,25 +662,21 @@ Done. environment_id=9a1c3e02-...
 
 ---
 
-## Send via Gmail MCP
+## Send via Gmail
 
 Duration: 07:00
 
-The agent has generated the digest and saved it to `/workspace/digest.pdf`. So far you have downloaded it locally. This step delivers it directly to your inbox by connecting the agent to Gmail through a remote MCP server.
+The agent has generated the digest and saved it to `/workspace/digest.pdf`. So far you have downloaded it locally. This step delivers it directly to your inbox by having the agent call the Gmail REST API from inside the sandbox.
 
-MCP (Model Context Protocol) is an open standard for connecting agents to external APIs. The agent calls an MCP server the same way it calls built-in tools: by deciding from context that the tool is needed and invoking it. You register the server in the `tools` list; the agent discovers its capabilities at runtime and uses them.
-
-> aside positive
->
-> **Why MCP instead of a Python function?** You could write a custom function that calls the Gmail API and pass it as a `function` tool. MCP is the hosted alternative: the server already exposes the Gmail API as callable tools, so you do not write any integration code. Register the URL, inject the auth header, and the agent handles the rest.
+The approach: you obtain an OAuth 2.0 access token locally and pass it to the agent in the `input` prompt. The agent uses `code_execution` to build a MIME email with the PDF attached and POST it to the Gmail API. No custom tools, no MCP server registration.
 
 ### Prerequisites
 
-Make sure the Gmail API is enabled in your GCP project and your account has the `https://www.googleapis.com/auth/gmail.send` scope:
+Enable the Gmail API in your GCP project and create an OAuth 2.0 client ID:
 
-```bash
-gcloud auth application-default login --scopes=https://www.googleapis.com/auth/gmail.send
-```
+1. Go to [console.cloud.google.com/apis/library/gmail.googleapis.com](https://console.cloud.google.com/apis/library/gmail.googleapis.com) and enable the Gmail API.
+2. Go to **APIs & Services > Credentials > Create Credentials > OAuth 2.0 Client ID**.
+3. Application type: **Desktop app**. Download the JSON and save it as `credentials.json` in the project root.
 
 Add your recipient email to `.env`:
 
@@ -703,51 +684,70 @@ Add your recipient email to `.env`:
 RECIPIENT_EMAIL=you@gmail.com
 ```
 
+Install the auth libraries if needed:
+
+```bash
+uv sync
+```
+
 ### What to fill in
 
 Open `send_digest.py`. It has two TODOs.
 
-**TODO 1:** get a short-lived GCP access token for the Gmail API:
+**TODO 1:** load or refresh an OAuth 2.0 access token:
 
 ```python
-gmail_token = subprocess.check_output(
-    ["gcloud", "auth", "print-access-token"], text=True
-).strip()
+creds = None
+if TOKEN_FILE.exists():
+    creds = Credentials.from_authorized_user_file(TOKEN_FILE, SCOPES)
+if not creds or not creds.valid:
+    if creds and creds.expired and creds.refresh_token:
+        creds.refresh(Request())
+        TOKEN_FILE.write_text(creds.to_json())
+    else:
+        flow = InstalledAppFlow.from_client_secrets_file("credentials.json", SCOPES)
+        creds = flow.run_local_server(port=8080, open_browser=False)
+        TOKEN_FILE.write_text(creds.to_json())
 ```
 
-This is the same pattern used to authenticate Cloud Monitoring and Cloud Logging MCP servers. The token is passed as a header; it is injected by the egress proxy and is never exposed inside the sandbox.
+Remove the `raise NotImplementedError` line after adding it. On first run this opens a browser for the OAuth consent screen. The token is cached in `.gmail_token.json` for future runs.
 
-Remove the `raise NotImplementedError` line after adding it.
-
-**TODO 2:** add the `tools` list to `interactions.create()`:
-
-```python
-tools=[
-    {"type": "code_execution"},
-    {"type": "google_search"},
-    {"type": "url_context"},
-    {
-        "type": "mcp_server",
-        "name": "gmail",
-        "url": "https://gmail.googleapis.com/mcp",
-        "headers": {"Authorization": f"Bearer {gmail_token}"},
-    },
-],
-```
-
-> aside negative
+> aside positive
 >
-> **The `name` field must be strictly lowercase and alphanumeric.** `"gmail"` is correct. `"Gmail"` or `"GMAIL"` triggers a generic `400 Bad Request` with no helpful error message.
+> **Cloud Shell users:** `run_local_server` opens a browser tab. In Cloud Shell, use the Web Preview on port 8080 to complete the OAuth flow, or run `send_digest.py` locally for this step.
+
+**TODO 2:** replace `input=""` with the email instructions. The token is already in scope as `creds.token`:
+
+```python
+    input=(
+        "Use the Gmail REST API to send an email:\n"
+        f"  To: {recipient}\n"
+        "  Subject: Tech Digest - <today's date in YYYY-MM-DD format>\n"
+        "  Attachment: /workspace/digest.pdf attached as digest.pdf\n\n"
+        "For the body, read /workspace/summaries.json and format it as a "
+        "human-readable newsletter, NOT raw JSON. Use this structure:\n"
+        "  Tech Digest - <date>\n\n"
+        "  === <source name> ===\n"
+        "  1. <title>\n"
+        "     <summary>\n\n"
+        "Steps:\n"
+        "1. Parse /workspace/summaries.json and build the formatted body text above.\n"
+        "2. Read /workspace/digest.pdf as bytes.\n"
+        "3. Build a MIME multipart message using Python's email library.\n"
+        "4. Base64url-encode the raw message.\n"
+        "5. POST to https://gmail.googleapis.com/gmail/v1/users/me/messages/send "
+        "with Authorization header using this token: "
+        f"{creds.token}"
+    ),
+```
 
 ### What each part does
 
-The interaction resumes the same sandbox where the agent already generated `digest.pdf`. It continues the conversation with `previous_interaction_id`, so the agent knows what it summarized and where the file is.
+The interaction resumes the same sandbox where the agent already generated `digest.pdf` and `summaries.json`. `previous_interaction_id` gives the agent its conversation history.
 
-`"type": "mcp_server"` registers the Gmail MCP server as an available tool. The agent discovers its tool list at startup and decides to use `send_email` (or equivalent) based on the prompt.
+The access token is passed in the `input` string. The agent reads it from the prompt and uses it in the `Authorization: Bearer` header when calling the Gmail API. It never touches your local machine or filesystem.
 
-`"headers"` injects the Bearer token into every request the agent makes to `gmail.googleapis.com`. The token never appears in the sandbox as an environment variable or file.
-
-The rest of the `tools` list (`code_execution`, `google_search`, `url_context`) restores the agent's default built-in tools. When you pass `tools` explicitly, the defaults are replaced, so you must include them if the agent might need them.
+The agent uses `code_execution` to write and run a Python script inside the sandbox: it reads `summaries.json`, formats it as a newsletter, reads `digest.pdf`, builds a MIME multipart message, base64url-encodes it, and POSTs to `https://gmail.googleapis.com/gmail/v1/users/me/messages/send`.
 
 ### Verify
 
@@ -756,15 +756,16 @@ uv run python send_digest.py
 ```
 
 ```text
-Sending digest via Gmail...
+Sending digest...
 [agent started]
-  [tool] read_file (/workspace/digest.pdf)
-  [tool] gmail (send_email)
-Digest sent to you@gmail.com.
-Digest sent.
+  [tool] read_file (/workspace/summaries.json)
+  [tool] run_code
+  [tool] run_code
+Email sent successfully.
+Email sent. Check your inbox.
 ```
 
-Check your inbox. The email should arrive with the digest summary as the body and `digest.pdf` attached.
+Check your inbox. The email arrives with the newsletter-formatted body and `digest.pdf` attached.
 
 ---
 
@@ -783,30 +784,52 @@ Trigger:    client.triggers.create() → runs every morning, automatically
 
 Open `create_trigger.py`. It has one TODO.
 
-**TODO 1:** fill in the `triggers.create()` call:
+**TODO 1:** fill in the `triggers.create()` call. The trigger runs the full workflow each day: generate the digest AND send it to your inbox. Because access tokens expire in one hour, it injects the refresh token from `.gmail_token.json` as an inline source so the agent can exchange it for a fresh token on each run.
 
 ```python
 trigger = client.triggers.create(
     schedule="0 9 * * *",
     time_zone="UTC",
     display_name="daily-tech-digest",
+    max_consecutive_failures=3,
+    execution_timeout_seconds=600,
     interaction={
         "agent": "my-digest",
-        "input": "",
-        "environment": "remote",
+        "input": (
+            f"Generate the daily tech digest following AGENTS.md instructions. "
+            f"Then send an email to {recipient}:\n"
+            "- Subject: Tech Digest - <today's date in YYYY-MM-DD format>\n"
+            "- Body: the content of /workspace/summaries.json formatted as a readable "
+            "newsletter (NOT raw JSON).\n"
+            "- Attachment: /workspace/digest.pdf\n\n"
+            "For Gmail auth: read /workspace/.gmail_creds.json, POST to "
+            "https://oauth2.googleapis.com/token with grant_type=refresh_token "
+            "and the client_id, client_secret, refresh_token from the file to get an "
+            "access_token. Then POST to "
+            "https://gmail.googleapis.com/gmail/v1/users/me/messages/send "
+            "with Authorization: Bearer <access_token>."
+        ),
+        "environment": {
+            "type": "remote",
+            "sources": [
+                {
+                    "type": "inline",
+                    "target": "/workspace/.gmail_creds.json",
+                    "content": gmail_creds,
+                }
+            ],
+        },
     },
 )
 ```
-
-Two optional fields worth knowing about: `max_consecutive_failures` (default: 5) auto-pauses the trigger after that many failures in a row, and `execution_timeout_seconds` (default: 600) kills any run that exceeds the limit. The defaults are sensible for a daily digest, but you can tighten them if you want faster alerts on failure.
 
 > aside positive
 >
 > **`schedule` is a standard cron expression.** `"0 9 * * *"` means 9:00am every day. Adjust to your timezone using `time_zone` (IANA format, e.g. `"America/New_York"`, `"Europe/Paris"`).
 
-`"agent": "my-digest"` uses the named agent you saved in the previous step. The trigger inherits all its configuration: `AGENTS.md`, `SKILL.md`, `generate_pdf.py`. Nothing else is needed.
+`execution_timeout_seconds=600` is the maximum allowed value. `max_consecutive_failures=3` pauses the trigger automatically after 3 failed runs in a row.
 
-`"environment": "remote"` provisions a fresh sandbox for each execution. The agent installs any packages it needs on the first run; they persist in the environment snapshot and are available on every subsequent run.
+The `sources` list injects `.gmail_creds.json` into the sandbox at `/workspace/.gmail_creds.json`. The agent reads it, exchanges the refresh token for a fresh access token, and calls the Gmail API. Refresh tokens do not expire, so this works on every scheduled run without any manual token refresh.
 
 Remove the `raise NotImplementedError` line after adding the call.
 
@@ -824,11 +847,13 @@ Next run:        2026-07-23T09:00:00Z
 To check execution history after a run:
 
 ```python
-executions = client.triggers.list_executions(trigger_id="trig_abc123")
-for ex in executions.trigger_executions:
+result = client.triggers.list_executions(trigger_id="trig_abc123")
+executions = dict(result).get("trigger_executions", [])
+for ex in executions:
     print(f"{ex.status}  {ex.start_time}")
-    interaction = client.interactions.get(id=ex.interaction_id)
-    print(interaction.output_text[:200])
+    if ex.interaction_id:
+        interaction = client.interactions.get(ex.interaction_id)
+        print(interaction.output_text[:200])
 ```
 
 To stop the trigger:
@@ -844,7 +869,7 @@ client.triggers.delete(id="trig_abc123")
 
 > aside positive
 >
-> **Combining triggers with Gmail MCP.** For a fully automated daily digest that also emails you, the trigger's `interaction` would include the `tools` list with the Gmail MCP server. Because GCP access tokens expire in one hour, use a service account key and exchange it for a token inside the prompt, or pre-bake a long-lived credential via the network `transform` field in the agent's `base_environment`. That pattern is covered in the [Managed agents documentation](https://ai.google.dev/gemini-api/docs/custom-agents#with_network_rules).
+> **The trigger already sends the email.** The `create_trigger.py` starter wires the full flow: generate digest, then send via Gmail. The inline source injects the refresh token; the agent exchanges it for a fresh access token on each run.
 
 ---
 
@@ -871,11 +896,11 @@ You built a managed agent from scratch, one concept at a time. Here is what each
 | Exercise | Concept | Key API |
 |---|---|---|
 | Make your first call | Provision a real Linux sandbox and stream its events live | `interactions.create(agent, input, environment, stream=True)`, `event.event_type` |
-| Customize the agent | Mount config files; persist IDs to `.env` in the same run | `environment.sources`, `set_key` |
+| Customize the agent | Mount config files; persist IDs to `.env` in the same run | `environment.sources`, `save_env` |
 | Download the PDF | Download the PDF without re-running the agent | Gemini Files API `:download` in `download_pdf.py` |
 | Continue the conversation | Continue the conversation without re-fetching the web | `environment=environment_id`, `previous_interaction_id=interaction_id` |
 | Persist agent config | Persist agent config; invoke by ID, no sources needed | `agents.create()`, `agents.list()` |
-| Send via Gmail MCP | Connect the agent to an external API via MCP; inject auth headers | `tools=[{"type": "mcp_server", ...}]` |
+| Send via Gmail | Obtain an OAuth token locally; pass it to the agent, which calls the Gmail REST API via `code_execution` | OAuth 2.0, `client.interactions.create(input=...)` |
 | Schedule daily runs | Run the agent automatically on a cron schedule | `client.triggers.create(schedule, time_zone, interaction)` |
 
 ### Key patterns
@@ -887,7 +912,7 @@ You built a managed agent from scratch, one concept at a time. Here is what each
 5. **Two-dimensional state**: `environment_id` tracks files and packages; `previous_interaction_id` tracks conversation context; either can be passed independently
 6. **Snapshot download**: the environment is a full filesystem tar, accessible via the Gemini Files API
 7. **Named agents**: `agents.create()` bakes config permanently; future calls pass only the agent ID and `environment="remote"`, with no sources
-8. **MCP servers**: register any external API as an agent tool with `type: "mcp_server"`; auth headers are injected by the egress proxy and never exposed in the sandbox
+8. **External API calls**: pass a credential in the `input` prompt; the agent writes and runs the integration code inside the sandbox via `code_execution`
 9. **Triggers**: schedule an agent on a cron expression with `client.triggers.create()`; the environment persists across executions
 
 ### ADK + Cloud Run vs. Managed Agents: the difference at a glance

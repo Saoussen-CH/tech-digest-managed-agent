@@ -833,7 +833,7 @@ Trigger created: trig_abc123
 Next run:        2026-07-23T09:00:00Z
 ```
 
-To check execution history after a run:
+After the scheduled time passes, check execution history from a Python REPL (`uv run python`):
 
 ```python
 result = client.triggers.list_executions(trigger_id="trig_abc123")
@@ -845,11 +845,10 @@ for ex in executions:
         print(interaction.output_text[:200])
 ```
 
-To stop the trigger:
+To pause or delete the trigger (also from the REPL):
 
-```bash
-# pause (keeps the trigger, stops firing)
-# resume it later with status="active"
+```python
+# pause (keeps the trigger, stops firing; resume later with status="active")
 client.triggers.update(id="trig_abc123", status="paused")
 
 # or delete it permanently

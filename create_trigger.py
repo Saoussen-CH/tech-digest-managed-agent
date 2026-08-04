@@ -26,7 +26,7 @@ gmail_creds = json.dumps({
 })
 
 # TODO 1: call client.triggers.create() with:
-# schedule="0 9 * * *"          (9am UTC every day; adjust to your timezone)
+# schedule="5 15 * * *"         (15:05 UTC for testing; adjust to your preferred daily time)
 # time_zone="UTC"
 # display_name="daily-tech-digest"
 # max_consecutive_failures=3    (optional)

@@ -777,7 +777,7 @@ Open `create_trigger.py`. It has one TODO.
 
 ```python
 trigger = client.triggers.create(
-    schedule="0 9 * * *",
+    schedule="5 15 * * *",  # 15:05 UTC — change to your preferred daily time
     time_zone="UTC",
     display_name="daily-tech-digest",
     max_consecutive_failures=3,
@@ -814,7 +814,7 @@ trigger = client.triggers.create(
 
 > aside positive
 >
-> **`schedule` is a standard cron expression.** `"0 9 * * *"` means 9:00am every day. Adjust to your timezone using `time_zone` (IANA format, e.g. `"America/New_York"`, `"Europe/Paris"`).
+> **`schedule` is a standard cron expression.** `"5 15 * * *"` means 15:05 UTC today (for testing). Change to your preferred daily time. Adjust to your timezone using `time_zone` (IANA format, e.g. `"America/New_York"`, `"Europe/Paris"`).
 
 `execution_timeout_seconds=600` is the maximum allowed value. `max_consecutive_failures=3` pauses the trigger automatically after 3 failed runs in a row.
 

@@ -1,8 +1,8 @@
 import os
 from pathlib import Path
-from dotenv import load_dotenv, set_key
+from dotenv import load_dotenv
 from google import genai
-from run_digest import BASE_AGENT, run_stream
+from run_digest import BASE_AGENT, run_stream, save_env
 from download_pdf import fetch_pdf
 
 load_dotenv()
@@ -24,7 +24,7 @@ stream = client.interactions.create(
 
 _, interaction_id = run_stream(stream)
 
-# TODO 3: persist the updated interaction_id back to .env using set_key
+# TODO 3: persist the updated interaction_id back to .env using save_env
 print("\nRefinement done.")
 
 pdf_bytes = fetch_pdf(environment_id)

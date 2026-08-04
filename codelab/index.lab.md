@@ -824,7 +824,7 @@ trigger = client.triggers.create(
 >
 > **`schedule` is a standard cron expression.** `"0 9 * * *"` means 9:00am every day. Adjust to your timezone using `time_zone` (IANA format, e.g. `"America/New_York"`, `"Europe/Paris"`).
 
-`execution_timeout_seconds=600` is the maximum allowed value. `max_consecutive_failures=3` pauses the trigger automatically after 3 failed runs in a row.
+`execution_timeout_seconds=600` is the default timeout. `max_consecutive_failures=3` pauses the trigger automatically after 3 failed runs in a row (the API default is 5; 3 is more conservative for a workshop).
 
 The `sources` list injects `.gmail_creds.json` into the sandbox at `/workspace/.gmail_creds.json`. The agent reads it, exchanges the refresh token for a fresh access token, and calls the Gmail API. Refresh tokens do not expire, so this works on every scheduled run without any manual token refresh.
 
@@ -848,12 +848,17 @@ from google import genai
 client = genai.Client()
 
 result = client.triggers.list_executions(trigger_id="trig_abc123")
-executions = dict(result).get("trigger_executions", [])
-for ex in executions:
+for ex in result.trigger_executions:
     print(f"{ex.status}  {ex.start_time}")
     if ex.interaction_id:
         interaction = client.interactions.get(ex.interaction_id)
         print(interaction.output_text[:200])
+```
+
+To fire the trigger immediately without waiting for the next scheduled time:
+
+```python
+client.triggers.run(trigger_id="trig_abc123")
 ```
 
 To stop the trigger, run in the same REPL:

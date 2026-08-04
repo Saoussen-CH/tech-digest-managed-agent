@@ -25,10 +25,12 @@ In this codelab you will build exactly that agent: from an empty function to a w
 ### What you will build
 
 - Create and run your first managed agent in a real Linux sandbox
-- Customize the agent with detailed instructions
-- Download the PDF output of the agent
-- Continue the conversation to refine the digest without re-fetching the web
+- Customize the agent with editorial voice, web sources, and a PDF skill
 - Save the agent config and invoke it by ID in future runs
+- Download the PDF the agent generated
+- Refine the digest in a multi-turn conversation without re-fetching the web
+- Send the digest to your inbox via the Gmail API
+- Schedule the agent to run and send automatically every day
 
 ### What you'll need
 

@@ -342,7 +342,7 @@ Open each file to see what you are loading: `AGENTS.md` sets the editorial voice
 
 Now make two more changes inside `run_digest()`:
 
-**TODO 3:** change `environment` from `"remote"` to the sources dict, and set `input` to `""`:
+**TODO 3:** change `environment` from `"remote"` to the sources dict, and set `input` to `"Generate the digest."`:
 
 ```python
         environment={
@@ -510,7 +510,7 @@ Open `refine_digest.py`. It has three TODOs.
 **TODO 3:** persist the new `interaction_id` back to `.env` after the event loop:
 
 ```python
-set_key(".env", "INTERACTION_ID", interaction_id)
+save_env(INTERACTION_ID=interaction_id)
 ```
 
 Every `interactions.create()` call produces a new `interaction_id`. Writing it back means the next run passes this refinement as `previous_interaction_id`, chaining turns correctly. The sandbox ID never changes so `ENVIRONMENT_ID` does not need to be updated.

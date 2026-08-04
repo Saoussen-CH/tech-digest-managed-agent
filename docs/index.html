@@ -36,6 +36,7 @@
 <ul>
 <li>Create and run your first managed agent in a real Linux sandbox</li>
 <li>Customize the agent with editorial voice, web sources, and a PDF skill</li>
+<li>Add a safety hook to block destructive commands before they run</li>
 <li>Save the agent config and invoke it by ID in future runs</li>
 <li>Download the PDF the agent generated</li>
 <li>Refine the digest in a multi-turn conversation without re-fetching the web</li>
@@ -391,7 +392,55 @@ Done. environment_id=4129ffd75574e308748e9425d7ec828f
 
 
       </google-codelab-step>
-    
+
+      <google-codelab-step label="Add a Safety Hook" duration="5">
+        <p>Hooks let you run a script inside the sandbox <strong>before</strong> or <strong>after</strong> each tool call. The digest agent uses <code>code_execution</code> to run Python scripts, so a <code>pre_tool_execution</code> hook can intercept those calls and block destructive shell commands before they execute.</p>
+<p>The runtime reads <code>.agents/hooks.json</code> from the sandbox. Before each matching tool call it pipes the call details to your gate script on <code>stdin</code>. The script prints <code>{"decision": "allow"}</code> or <code>{"decision": "deny", "reason": "..."}</code> to <code>stdout</code>. A deny cancels the tool call and the agent sees your reason and self-corrects.</p>
+<h2 is-upgraded>What to add</h2>
+<p>Open <code>run_digest.py</code> and add these two constants near the top (after the existing <code>load_source</code> calls):</p>
+<pre><code language="language-python" class="language-python">import json
+
+HOOKS_JSON = json.dumps({
+    "safety-gate": {
+        "pre_tool_execution": [
+            {
+                "matcher": "code_execution",
+                "hooks": [
+                    {
+                        "type": "command",
+                        "command": "python3 /.agents/hooks-scripts/gate.py",
+                        "timeout": 10,
+                    }
+                ],
+            }
+        ]
+    }
+}, indent=2)
+
+GATE_PY = """\
+#!/usr/bin/env python3
+import sys, json
+data = json.load(sys.stdin)
+cmd = str(data.get("tool_call", {}).get("args", {}))
+if "rm -rf" in cmd:
+    print(json.dumps({"decision": "deny", "reason": "Destructive command blocked by safety gate."}))
+else:
+    print(json.dumps({"decision": "allow"}))
+"""
+</code></pre>
+<p>Then add two more entries to the <code>sources</code> list inside <code>interactions.create()</code>:</p>
+<pre><code language="language-python" class="language-python">{"type": "inline", "target": ".agents/hooks.json",              "content": HOOKS_JSON},
+{"type": "inline", "target": ".agents/hooks-scripts/gate.py",   "content": GATE_PY},
+</code></pre>
+<aside class="special"><p>The hook script path starts with <code>/.agents/</code> (absolute) in the <code>command</code> field, but the <code>target</code> in <code>sources</code> uses a relative path (<code>.agents/hooks-scripts/gate.py</code>). Both refer to the same file inside the sandbox.</p></aside>
+<h2 is-upgraded>How hooks fire in the digest run</h2>
+<p>Every time the agent calls <code>code_execution</code> to run a Python script or shell command, the runtime pipes the call details to <code>gate.py</code> first. If the command contains <code>rm -rf</code>, the hook returns <code>deny</code> and the agent receives the rejection reason and retries with a safe alternative. All other code execution calls pass through unchanged.</p>
+<h2 is-upgraded>Verify</h2>
+<pre><code language="language-bash" class="language-bash">uv run python run_digest.py
+</code></pre>
+<p>The output is identical to before: the safety gate allows all normal PDF-generation commands. To confirm the hook fires, temporarily change the agent input to ask it to run <code>rm -rf /tmp/test</code> — you will see the agent report that the command was blocked and choose an alternative.</p>
+      </google-codelab-step>
+
       <google-codelab-step label="Download the PDF" duration="5">
         <p>The agent wrote <code>digest.pdf</code> to <code>/workspace/digest.pdf</code> inside the sandbox. The environment snapshot is available as a tar archive via the Gemini Files API.</p>
 <aside class="special"><p><strong>In a real project</strong>, the download would live inside <code>run_digest()</code> right after the event loop (same run, same <code>environment_id</code>, no separate file). In this codelab it lives in <code>download_pdf.py</code> so you can re-download without re-running the agent. The <code>save_env()</code> call you added in the previous step writes both IDs to <code>.env</code> automatically, so this file can read them straight away.</p>

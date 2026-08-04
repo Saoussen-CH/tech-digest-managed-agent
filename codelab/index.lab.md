@@ -36,7 +36,6 @@ In this codelab you will build exactly that agent: from an empty function to a w
 
 - Python 3.10+
 - A Gemini API key: [aistudio.google.com/api-keys](https://aistudio.google.com/api-keys) (free tier included; billing recommended for uninterrupted runs)
-- ~$1 of API credit per full run if on the paid tier ($0.30-$1.30 per run)
 
 ---
 
@@ -208,9 +207,6 @@ Set your key:
 GEMINI_API_KEY=your-key-here
 ```
 
-> aside negative
->
-> **Token costs apply.** Each full digest run costs approximately $0.30-$1.30 in Gemini model tokens. Environment compute (CPU, memory, sandbox execution) is free during the preview period. The free tier includes a rate-limited quota for the Interactions API. For higher throughput or uninterrupted runs, add prepay credits at [aistudio.google.com/billing](https://aistudio.google.com/billing). To cap spending on a single run, set `max_total_tokens` in `agent_config` (see the [budget controls docs](https://ai.google.dev/gemini-api/docs/antigravity-agent#budget-controls)).
 
 ### Install dependencies
 

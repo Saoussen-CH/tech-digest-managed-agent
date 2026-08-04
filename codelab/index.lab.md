@@ -841,39 +841,40 @@ Trigger created: trig_abc123
 Next run:        2026-07-23T09:00:00Z
 ```
 
-To check execution history after a run, start an interactive Python session and replace `trig_abc123` with your actual trigger ID:
+`create_trigger.py` saves the trigger ID to `.env` automatically.
+
+To check execution history after a run:
 
 ```bash
-uv run python
-```
-
-```python
-from google import genai
-client = genai.Client()
-
-result = client.triggers.list_executions(trigger_id="trig_abc123")
-for ex in result.trigger_executions:
-    print(f"{ex.status}  {ex.start_time}")
-    if ex.interaction_id:
-        interaction = client.interactions.get(ex.interaction_id)
-        print(interaction.output_text[:200])
+uv run python check_trigger.py
 ```
 
 To fire the trigger immediately without waiting for the next scheduled time:
 
-```python
-client.triggers.run(trigger_id="trig_abc123")
+```bash
+uv run python -c "
+from dotenv import load_dotenv; load_dotenv()
+import os
+from google import genai
+client = genai.Client()
+client.triggers.run(trigger_id=os.environ['TRIGGER_ID'])
+print('Fired.')
+"
 ```
 
-To stop the trigger, paste into the same session:
+To pause or delete the trigger:
 
-```python
-# pause (keeps the trigger, stops firing)
-# resume it later with status="active"
-client.triggers.update(id="trig_abc123", status="paused")
-
-# or delete it permanently
-client.triggers.delete(id="trig_abc123")
+```bash
+uv run python -c "
+from dotenv import load_dotenv; load_dotenv()
+import os
+from google import genai
+client = genai.Client()
+# pause (resume later with status='active')
+client.triggers.update(id=os.environ['TRIGGER_ID'], status='paused')
+# or delete permanently:
+# client.triggers.delete(id=os.environ['TRIGGER_ID'])
+"
 ```
 
 > aside positive

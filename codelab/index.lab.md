@@ -814,7 +814,7 @@ trigger = client.triggers.create(
 
 > aside positive
 >
-> **`schedule` is a standard cron expression.** `"5 15 * * *"` means 15:05 UTC today (for testing). Change to your preferred daily time. Adjust to your timezone using `time_zone` (IANA format, e.g. `"America/New_York"`, `"Europe/Paris"`).
+> **`schedule` is a standard cron expression.** For your first test, set it to a time 5-10 minutes from now in UTC so you can verify the trigger fires without waiting until tomorrow. Once confirmed, update it to your preferred daily time. Adjust to your timezone using `time_zone` (IANA format, e.g. `"America/New_York"`, `"Europe/Paris"`).
 
 `execution_timeout_seconds=600` is the maximum allowed value. `max_consecutive_failures=3` pauses the trigger automatically after 3 failed runs in a row.
 

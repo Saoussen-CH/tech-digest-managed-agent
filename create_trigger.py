@@ -31,7 +31,7 @@ gmail_creds = json.dumps({
 # time_zone="UTC"
 # display_name="daily-tech-digest"
 # max_consecutive_failures=3    (optional)
-# execution_timeout_seconds=600 (max and default is 600)
+# execution_timeout_seconds=600 (default)
 # interaction={
 #     "agent": "my-digest",
 #     "input": "Generate the digest then send it to {recipient} via Gmail...",

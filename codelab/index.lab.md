@@ -33,8 +33,7 @@ In this codelab you will build exactly that agent: from an empty function to a w
 ### What you'll need
 
 - Python 3.10+
-- A Gemini API key: [aistudio.google.com/api-keys](https://aistudio.google.com/api-keys) (free tier included; billing recommended for uninterrupted runs)
-- ~$1 of API credit per full run if on the paid tier ($0.30-$1.30 per run)
+- A Gemini API key: [aistudio.google.com/api-keys](https://aistudio.google.com/api-keys)
 
 ---
 
@@ -206,9 +205,6 @@ Set your key:
 GEMINI_API_KEY=your-key-here
 ```
 
-> aside negative
->
-> **Token costs apply.** Each full digest run costs approximately $0.30-$1.30 in Gemini model tokens. Environment compute (CPU, memory, sandbox execution) is free during the preview period. The free tier includes a rate-limited quota for the Interactions API. For higher throughput or uninterrupted runs, add prepay credits at [aistudio.google.com/billing](https://aistudio.google.com/billing). To cap spending on a single run, set `max_total_tokens` in `agent_config` (see the [budget controls docs](https://ai.google.dev/gemini-api/docs/antigravity-agent#budget-controls)).
 
 ### Install dependencies
 
@@ -292,10 +288,6 @@ Done. environment_id=e3de58774073f75a6ef42924c6ce2e88
 
 The API returns a real `environment_id` even with `environment="remote"`. The sandbox ran. What is missing is config: no voice, no skill, no PDF generator. The agent just printed stories as text and stopped. The next step adds those.
 
-> aside positive
->
-> **Why `run_code` and not `url_context`?** The agent has three web tools available (`code_execution`, `google_search`, `url_context`) and picks autonomously. For structured scraping (extracting scores, links, and comment counts), it typically prefers `code_execution`: it writes a Python `requests` script, runs it in the sandbox, and parses the HTML in full Python. You may see `url_context` in other runs; both are valid.
-
 Each line of output maps to an event from `run_stream()`:
 
 | `step.type` | What it is | What `run_stream()` prints |
@@ -336,9 +328,6 @@ Open each file to see what you are loading: `AGENTS.md` sets the editorial voice
 >
 > **Why `AGENTS.md` instead of `system_instruction`?** The Interactions API also accepts a `system_instruction` string parameter directly. Both approaches work and are additive when used together. `AGENTS.md` is the better fit here because it lives alongside your code in the repo, is version-controlled with the rest of the project, and is always in the agent's context from the first token. Use `system_instruction` for quick per-call tweaks; use `AGENTS.md` for long-form persona definitions and guidelines you want to version alongside your agent.
 
-> aside positive
->
-> **Does `input` matter when `AGENTS.md` is loaded?** Once `AGENTS.md` is mounted via `sources`, it defines the full workflow: which sources to fetch, how to summarize, where to save the PDF. The `input` field can be empty (`""`). The agent reads `AGENTS.md` at startup and proceeds autonomously. You can still pass a prompt to override or extend the instructions for a specific run, but it is not required.
 
 Now make two more changes inside `run_digest()`:
 

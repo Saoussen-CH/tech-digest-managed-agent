@@ -852,29 +852,13 @@ uv run python check_trigger.py
 To fire the trigger immediately without waiting for the next scheduled time:
 
 ```bash
-uv run python -c "
-from dotenv import load_dotenv; load_dotenv()
-import os
-from google import genai
-client = genai.Client()
-client.triggers.run(trigger_id=os.environ['TRIGGER_ID'])
-print('Fired.')
-"
+uv run python fire_trigger.py
 ```
 
 To pause or delete the trigger:
 
 ```bash
-uv run python -c "
-from dotenv import load_dotenv; load_dotenv()
-import os
-from google import genai
-client = genai.Client()
-# pause (resume later with status='active')
-client.triggers.update(id=os.environ['TRIGGER_ID'], status='paused')
-# or delete permanently:
-# client.triggers.delete(id=os.environ['TRIGGER_ID'])
-"
+uv run python pause_trigger.py
 ```
 
 > aside positive

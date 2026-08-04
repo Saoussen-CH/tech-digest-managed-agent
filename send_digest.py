@@ -1,12 +1,20 @@
 """
-Send today's digest via Gmail using the Gmail MCP server.
+Send today's tech digest PDF to your inbox via the Gmail API.
 Run this after run_digest.py (ENVIRONMENT_ID and INTERACTION_ID must be set in .env).
+
+Prerequisites:
+1. Enable the Gmail API in your GCP project.
+2. Create an OAuth 2.0 client ID (Desktop app) and download credentials.json.
+3. Add RECIPIENT_EMAIL to .env.
 """
 import os
-import subprocess
-from dotenv import load_dotenv, set_key
+from pathlib import Path
+from dotenv import load_dotenv
 from google import genai
-from run_digest import BASE_AGENT, run_stream
+from google.oauth2.credentials import Credentials
+from google.auth.transport.requests import Request
+from google_auth_oauthlib.flow import InstalledAppFlow
+from run_digest import BASE_AGENT, run_stream, save_env
 
 load_dotenv()
 
@@ -14,40 +22,35 @@ environment_id = os.environ["ENVIRONMENT_ID"]
 interaction_id = os.environ["INTERACTION_ID"]
 recipient = os.environ["RECIPIENT_EMAIL"]
 
-# TODO 1: get a short-lived GCP access token scoped to the Gmail API
-# gmail_token = subprocess.check_output(
-#     ["gcloud", "auth", "print-access-token"], text=True
-# ).strip()
+SCOPES = [
+    "https://www.googleapis.com/auth/gmail.readonly",
+    "https://www.googleapis.com/auth/gmail.compose",
+]
+TOKEN_FILE = Path(".gmail_token.json")
+
+# TODO 1: load or refresh an OAuth 2.0 access token.
+# - If TOKEN_FILE exists, load Credentials from it.
+# - If creds are expired but have a refresh_token, call creds.refresh(Request()) and save.
+# - Otherwise run InstalledAppFlow.from_client_secrets_file("credentials.json", SCOPES)
+#   with flow.run_local_server(port=8080, open_browser=False) and save.
 raise NotImplementedError("Fill in TODO 1 before running this file.")
 
 client = genai.Client()
-
-print("Sending digest via Gmail...", flush=True)
+print("Sending digest...", flush=True)
 
 stream = client.interactions.create(
     agent=BASE_AGENT,
-    input=(
-        f"Email today's tech digest to {recipient}. "
-        "Subject: 'Tech Digest: <today's date>'. "
-        "Body: the full digest summary text. Attach /workspace/digest.pdf."
-    ),
+    # TODO 2: set input= to instruct the agent to send the email.
+    # Tell it to: read /workspace/summaries.json and format it as a readable newsletter
+    # (NOT raw JSON), attach /workspace/digest.pdf, and POST to the Gmail REST API
+    # (https://gmail.googleapis.com/gmail/v1/users/me/messages/send) using creds.token
+    # in the Authorization header.
+    input="",  # replace with your prompt
     environment=environment_id,
     previous_interaction_id=interaction_id,
     stream=True,
-    # TODO 2: add the tools list with the Gmail MCP server:
-    # tools=[
-    #     {"type": "code_execution"},
-    #     {"type": "google_search"},
-    #     {"type": "url_context"},
-    #     {
-    #         "type": "mcp_server",
-    #         "name": "gmail",
-    #         "url": "https://gmail.googleapis.com/mcp",
-    #         "headers": {"Authorization": f"Bearer {gmail_token}"},
-    #     },
-    # ],
 )
 
 _, interaction_id = run_stream(stream)
-set_key(".env", "INTERACTION_ID", interaction_id)
-print("\nDigest sent.")
+save_env(INTERACTION_ID=interaction_id)
+print("\nEmail sent. Check your inbox.")

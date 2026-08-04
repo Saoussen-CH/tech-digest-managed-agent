@@ -9,7 +9,7 @@ and no servers, containers, or orchestration code to manage.
 Run: python run_digest.py
 """
 from pathlib import Path
-from dotenv import load_dotenv, set_key
+from dotenv import load_dotenv
 
 load_dotenv()
 
@@ -20,6 +20,20 @@ BASE_DIR = Path(__file__).resolve().parent
 def load_source(relative_path: str) -> str:
     """Read a config file from the .agents/ directory."""
     return (BASE_DIR / relative_path).read_text(encoding="utf-8")
+
+
+def save_env(**kwargs: str) -> None:
+    """Update or add key=value pairs in .env without touching other keys."""
+    env_file = BASE_DIR / ".env"
+    lines = env_file.read_text(encoding="utf-8").splitlines(keepends=True) if env_file.exists() else []
+    for key, value in kwargs.items():
+        for i, line in enumerate(lines):
+            if line.split("=")[0].strip() == key:
+                lines[i] = f"{key}={value}\n"
+                break
+        else:
+            lines.append(f"{key}={value}\n")
+    env_file.write_text("".join(lines), encoding="utf-8")
 
 
 # TODO 2: load AGENTS_MD, SKILL_MD, and GENERATE_PDF_PY using load_source()
@@ -115,7 +129,7 @@ def run_digest():
     # TODO 3: change environment= to a dict with type="remote" and sources=[AGENTS_MD, SKILL_MD, GENERATE_PDF_PY]
     #         and set input="" (AGENTS.md already defines the full workflow)
     pass
-    # TODO 4: after print(f"\nDone. environment_id={environment_id}"), add set_key() calls to persist both IDs
+    # TODO 4: after print(f"\nDone. environment_id={environment_id}"), call save_env() to persist both IDs
 
 
 if __name__ == "__main__":

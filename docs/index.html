@@ -560,9 +560,14 @@ Done. environment_id=9a1c3e02-...
 <h2 is-upgraded>Prerequisites</h2>
 <p>Enable the Gmail API in your GCP project and create an OAuth 2.0 client ID:</p>
 <ol type="1">
-<li>Go to <a href="https://console.cloud.google.com/apis/library/gmail.googleapis.com" target="_blank">console.cloud.google.com/apis/library/gmail.googleapis.com</a> and enable the Gmail API.</li>
+<li>Go to <a href="https://console.cloud.google.com/apis/library/gmail.googleapis.com" target="_blank">console.cloud.google.com/apis/library/gmail.googleapis.com</a> and click <strong>Enable</strong>.</li>
+<li>Go to <strong>APIs &amp; Services &gt; OAuth consent screen</strong>. Choose <strong>External</strong> and click <strong>Create</strong>.</li>
+<li>Fill in the required fields: <strong>App name</strong> (e.g. <code>tech-digest</code>), <strong>User support email</strong>, and <strong>Developer contact email</strong>. Click <strong>Save and Continue</strong>.</li>
+<li>On the <strong>Scopes</strong> page, click <strong>Add or Remove Scopes</strong>, search for <code>gmail.send</code>, check <strong>https://mail.google.com/</strong>, and click <strong>Update</strong>. Click <strong>Save and Continue</strong>.</li>
+<li>On the <strong>Test users</strong> page, click <strong>Add Users</strong> and add your Gmail address. Click <strong>Save and Continue</strong>.</li>
 <li>Go to <strong>APIs &amp; Services &gt; Credentials &gt; Create Credentials &gt; OAuth 2.0 Client ID</strong>.</li>
-<li>Application type: <strong>Desktop app</strong>. Download the JSON and save it as <code>credentials.json</code> in the project root.</li>
+<li>Application type: <strong>Desktop app</strong>. Give it any name, then click <strong>Create</strong>.</li>
+<li>Click <strong>Download JSON</strong> and save the file as <code>credentials.json</code> in the project root.</li>
 </ol>
 <p>Add your recipient email to <code>.env</code>:</p>
 <pre><code language="language-text" class="language-text">RECIPIENT_EMAIL=you@gmail.com

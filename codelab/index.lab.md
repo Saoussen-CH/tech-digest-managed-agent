@@ -33,7 +33,8 @@ In this codelab you will build exactly that agent: from an empty function to a w
 ### What you'll need
 
 - Python 3.10+
-- A Gemini API key: [aistudio.google.com/api-keys](https://aistudio.google.com/api-keys)
+- A Gemini API key: [aistudio.google.com/api-keys](https://aistudio.google.com/api-keys) (free tier included; billing recommended for uninterrupted runs)
+- ~$1 of API credit per full run if on the paid tier ($0.30-$1.30 per run)
 
 ---
 
@@ -205,6 +206,9 @@ Set your key:
 GEMINI_API_KEY=your-key-here
 ```
 
+> aside negative
+>
+> **Token costs apply.** Each full digest run costs approximately $0.30-$1.30 in Gemini model tokens. Environment compute (CPU, memory, sandbox execution) is free during the preview period. The free tier includes a rate-limited quota for the Interactions API. For higher throughput or uninterrupted runs, add prepay credits at [aistudio.google.com/billing](https://aistudio.google.com/billing). To cap spending on a single run, set `max_total_tokens` in `agent_config` (see the [budget controls docs](https://ai.google.dev/gemini-api/docs/antigravity-agent#budget-controls)).
 
 ### Install dependencies
 
@@ -288,6 +292,10 @@ Done. environment_id=e3de58774073f75a6ef42924c6ce2e88
 
 The API returns a real `environment_id` even with `environment="remote"`. The sandbox ran. What is missing is config: no voice, no skill, no PDF generator. The agent just printed stories as text and stopped. The next step adds those.
 
+> aside positive
+>
+> **Why `run_code` and not `url_context`?** The agent has three web tools available (`code_execution`, `google_search`, `url_context`) and picks autonomously. For structured scraping (extracting scores, links, and comment counts), it typically prefers `code_execution`: it writes a Python `requests` script, runs it in the sandbox, and parses the HTML in full Python. You may see `url_context` in other runs; both are valid.
+
 Each line of output maps to an event from `run_stream()`:
 
 | `step.type` | What it is | What `run_stream()` prints |
@@ -328,6 +336,9 @@ Open each file to see what you are loading: `AGENTS.md` sets the editorial voice
 >
 > **Why `AGENTS.md` instead of `system_instruction`?** The Interactions API also accepts a `system_instruction` string parameter directly. Both approaches work and are additive when used together. `AGENTS.md` is the better fit here because it lives alongside your code in the repo, is version-controlled with the rest of the project, and is always in the agent's context from the first token. Use `system_instruction` for quick per-call tweaks; use `AGENTS.md` for long-form persona definitions and guidelines you want to version alongside your agent.
 
+> aside positive
+>
+> **Does `input` matter when `AGENTS.md` is loaded?** Once `AGENTS.md` is mounted via `sources`, it defines the full workflow: which sources to fetch, how to summarize, where to save the PDF. The `input` field can be empty (`""`). The agent reads `AGENTS.md` at startup and proceeds autonomously. You can still pass a prompt to override or extend the instructions for a specific run, but it is not required.
 
 Now make two more changes inside `run_digest()`:
 
@@ -600,6 +611,8 @@ agent = client.agents.create(
 )
 ```
 
+`agent_config` sets the underlying model. `gemini-3.6-flash` is the default and the best choice for this workflow; `gemini-3.5-flash` and `gemini-3.5-flash-lite` are available if you want faster or lighter runs.
+
 `base_environment` (not `environment`) is the key difference from the inline call in the previous step: the sources are stored on Google's side and mounted automatically on every future invocation. Run it once, not on every digest run.
 
 ### Verify: save the agent
@@ -777,7 +790,7 @@ Open `create_trigger.py`. It has one TODO.
 
 ```python
 trigger = client.triggers.create(
-    schedule="5 15 * * *",  # 15:05 UTC — change to your preferred daily time
+    schedule="0 9 * * *",
     time_zone="UTC",
     display_name="daily-tech-digest",
     max_consecutive_failures=3,
@@ -814,7 +827,7 @@ trigger = client.triggers.create(
 
 > aside positive
 >
-> **`schedule` is a standard cron expression.** For your first test, set it to a time 5-10 minutes from now in UTC so you can verify the trigger fires without waiting until tomorrow. Once confirmed, update it to your preferred daily time. Adjust to your timezone using `time_zone` (IANA format, e.g. `"America/New_York"`, `"Europe/Paris"`).
+> **`schedule` is a standard cron expression.** `"0 9 * * *"` means 9:00am every day. Adjust to your timezone using `time_zone` (IANA format, e.g. `"America/New_York"`, `"Europe/Paris"`).
 
 `execution_timeout_seconds=600` is the maximum allowed value. `max_consecutive_failures=3` pauses the trigger automatically after 3 failed runs in a row.
 
@@ -833,7 +846,7 @@ Trigger created: trig_abc123
 Next run:        2026-07-23T09:00:00Z
 ```
 
-After the scheduled time passes, check execution history from a Python REPL (`uv run python`):
+To check execution history after a run:
 
 ```python
 result = client.triggers.list_executions(trigger_id="trig_abc123")
@@ -845,10 +858,11 @@ for ex in executions:
         print(interaction.output_text[:200])
 ```
 
-To pause or delete the trigger (also from the REPL):
+To stop the trigger:
 
-```python
-# pause (keeps the trigger, stops firing; resume later with status="active")
+```bash
+# pause (keeps the trigger, stops firing)
+# resume it later with status="active"
 client.triggers.update(id="trig_abc123", status="paused")
 
 # or delete it permanently

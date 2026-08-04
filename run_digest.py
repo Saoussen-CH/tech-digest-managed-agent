@@ -8,6 +8,7 @@ and no servers, containers, or orchestration code to manage.
 
 Run: python run_digest.py
 """
+import json
 from pathlib import Path
 from dotenv import load_dotenv
 
@@ -40,6 +41,34 @@ def save_env(**kwargs: str) -> None:
 AGENTS_MD       = load_source(".agents/AGENTS.md")
 SKILL_MD        = load_source(".agents/skills/digest-pdf/SKILL.md")
 GENERATE_PDF_PY = load_source(".agents/skills/digest-pdf/scripts/generate_pdf.py")
+
+HOOKS_JSON = json.dumps({
+    "safety-gate": {
+        "pre_tool_execution": [
+            {
+                "matcher": "code_execution",
+                "hooks": [
+                    {
+                        "type": "command",
+                        "command": "python3 /.agents/hooks-scripts/gate.py",
+                        "timeout": 10,
+                    }
+                ],
+            }
+        ]
+    }
+}, indent=2)
+
+GATE_PY = """\
+#!/usr/bin/env python3
+import sys, json
+data = json.load(sys.stdin)
+cmd = str(data.get("tool_call", {}).get("args", {}))
+if "rm -rf" in cmd:
+    print(json.dumps({"decision": "deny", "reason": "Destructive command blocked by safety gate."}))
+else:
+    print(json.dumps({"decision": "allow"}))
+"""
 
 def run_stream(stream) -> tuple[str, str]:
     """Process a stream of events, printing progress.
@@ -156,6 +185,16 @@ def run_digest():
                     "type": "inline",
                     "target": ".agents/skills/digest-pdf/scripts/generate_pdf.py",
                     "content": GENERATE_PDF_PY,
+                },
+                {
+                    "type": "inline",
+                    "target": ".agents/hooks.json",
+                    "content": HOOKS_JSON,
+                },
+                {
+                    "type": "inline",
+                    "target": ".agents/hooks-scripts/gate.py",
+                    "content": GATE_PY,
                 },
             ],
         },

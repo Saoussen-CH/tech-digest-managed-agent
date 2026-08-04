@@ -124,6 +124,7 @@ def run_stream(stream) -> tuple[str, str]:
 
 def run_digest():
     # TODO 1: create a genai.Client, call interactions.create() with agent=BASE_AGENT,
+    # agent_config={"type": "antigravity", "model": "gemini-3.6-flash"},
     # input="Fetch the Hacker News front page and list the top 5 stories.",
     # stream=True, environment="remote", then pass the stream to run_stream()
     # TODO 3: change environment= to a dict with type="remote" and sources=[AGENTS_MD, SKILL_MD, GENERATE_PDF_PY]

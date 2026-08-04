@@ -245,6 +245,7 @@ cloudshell edit run_digest.py
 
     stream = client.interactions.create(
         agent=BASE_AGENT,
+        agent_config={"type": "antigravity", "model": "gemini-3.6-flash"},
         input="Fetch the Hacker News front page and list the top 5 stories.",
         stream=True,
         environment="remote",

@@ -841,7 +841,11 @@ Trigger created: trig_abc123
 Next run:        2026-07-23T09:00:00Z
 ```
 
-To check execution history after a run, open a Python REPL (`uv run python`) and replace `trig_abc123` with your actual trigger ID:
+To check execution history after a run, start an interactive Python session and replace `trig_abc123` with your actual trigger ID:
+
+```bash
+uv run python
+```
 
 ```python
 from google import genai
@@ -861,7 +865,7 @@ To fire the trigger immediately without waiting for the next scheduled time:
 client.triggers.run(trigger_id="trig_abc123")
 ```
 
-To stop the trigger, run in the same REPL:
+To stop the trigger, paste into the same session:
 
 ```python
 # pause (keeps the trigger, stops firing)

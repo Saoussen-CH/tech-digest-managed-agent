@@ -18,15 +18,36 @@ except Exception:
 # AGENTS_MD → .agents/AGENTS.md
 # SKILL_MD  → .agents/skills/digest-pdf/SKILL.md
 # GENERATE_PDF_PY → .agents/skills/digest-pdf/scripts/generate_pdf.py
-raise NotImplementedError("Fill in TODO 1 before running this file.")
-
 agent = client.agents.create(
     id="my-digest",
     base_agent=BASE_AGENT,
-    agent_config={"type": "antigravity", "model": "gemini-3.6-flash"},
-    description="",  # TODO 1
-    base_environment={},  # TODO 1
+    agent_config={
+        "type": "antigravity",
+        "model": "gemini-3.6-flash",
+    },
+    description="Daily tech digest with editorial voice and PDF generation.",
+    base_environment={
+        "type": "remote",
+        "sources": [
+            {
+                "type": "inline",
+                "target": ".agents/AGENTS.md",
+                "content": AGENTS_MD,
+            },
+            {
+                "type": "inline",
+                "target": ".agents/skills/digest-pdf/SKILL.md",
+                "content": SKILL_MD,
+            },
+            {
+                "type": "inline",
+                "target": ".agents/skills/digest-pdf/scripts/generate_pdf.py",
+                "content": GENERATE_PDF_PY,
+            },
+        ],
+    },
 )
+
 
 print(f"Saved: {agent.id}")
 

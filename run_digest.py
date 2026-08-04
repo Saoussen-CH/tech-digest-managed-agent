@@ -37,7 +37,9 @@ def save_env(**kwargs: str) -> None:
 
 
 # TODO 2: load AGENTS_MD, SKILL_MD, and GENERATE_PDF_PY using load_source()
-
+AGENTS_MD       = load_source(".agents/AGENTS.md")
+SKILL_MD        = load_source(".agents/skills/digest-pdf/SKILL.md")
+GENERATE_PDF_PY = load_source(".agents/skills/digest-pdf/scripts/generate_pdf.py")
 
 def run_stream(stream) -> tuple[str, str]:
     """Process a stream of events, printing progress.
@@ -129,9 +131,40 @@ def run_digest():
     # stream=True, environment="remote", then pass the stream to run_stream()
     # TODO 3: change environment= to a dict with type="remote" and sources=[AGENTS_MD, SKILL_MD, GENERATE_PDF_PY]
     #         and set input="" (AGENTS.md already defines the full workflow)
-    pass
-    # TODO 4: after print(f"\nDone. environment_id={environment_id}"), call save_env() to persist both IDs
+    from google import genai
+    client = genai.Client()
 
+    stream = client.interactions.create(
+        agent=BASE_AGENT,
+        agent_config={"type": "antigravity", "model": "gemini-3.6-flash"},
+        input="Generate the digest.",
+        stream=True,
+        environment={
+            "type": "remote",
+            "sources": [
+                {
+                    "type": "inline",
+                    "target": ".agents/AGENTS.md",
+                    "content": AGENTS_MD,
+                },
+                {
+                    "type": "inline",
+                    "target": ".agents/skills/digest-pdf/SKILL.md",
+                    "content": SKILL_MD,
+                },
+                {
+                    "type": "inline",
+                    "target": ".agents/skills/digest-pdf/scripts/generate_pdf.py",
+                    "content": GENERATE_PDF_PY,
+                },
+            ],
+        },
+    )
+
+    environment_id, interaction_id = run_stream(stream)
+    print(f"\nDone. environment_id={environment_id}")
+    # TODO 4: after print(f"\nDone. environment_id={environment_id}"), call save_env() to persist both IDs
+    save_env(ENVIRONMENT_ID=environment_id, INTERACTION_ID=interaction_id)
 
 if __name__ == "__main__":
     run_digest()

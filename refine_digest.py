@@ -1,8 +1,8 @@
 import os
 from pathlib import Path
-from dotenv import load_dotenv, set_key
+from dotenv import load_dotenv
 from google import genai
-from run_digest import BASE_AGENT, run_stream
+from run_digest import BASE_AGENT, run_stream, save_env
 from download_pdf import fetch_pdf
 
 load_dotenv()
@@ -19,12 +19,15 @@ stream = client.interactions.create(
     input="Add a one-line 'Why it matters' note under each story.",
     # TODO 1: pass environment=environment_id to resume the same sandbox
     # TODO 2: pass previous_interaction_id=interaction_id to continue the conversation
+    environment=environment_id,
+    previous_interaction_id=interaction_id,    
     stream=True,
 )
 
 _, interaction_id = run_stream(stream)
 
-# TODO 3: persist the updated interaction_id back to .env using set_key
+# TODO 3: persist the updated interaction_id back to .env using save_env
+save_env(INTERACTION_ID=interaction_id)
 print("\nRefinement done.")
 
 pdf_bytes = fetch_pdf(environment_id)

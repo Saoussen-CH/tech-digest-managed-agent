@@ -26,16 +26,17 @@ In this codelab you will build exactly that agent: from an empty function to a w
 ### What you will build
 
 - Create and run your first managed agent in a real Linux sandbox
-- Customize the agent with detailed instructions
-- Download the PDF output of the agent
-- Continue the conversation to refine the digest without re-fetching the web
+- Customize the agent with editorial voice, web sources, and a PDF skill
 - Save the agent config and invoke it by ID in future runs
+- Download the PDF the agent generated
+- Refine the digest in a multi-turn conversation without re-fetching the web
+- Send the digest to your inbox via the Gmail API
+- Schedule the agent to run and send automatically every day
 
 ### What you'll need
 
 - Python 3.10+
-- A Gemini API key with billing enabled: [aistudio.google.com/api-keys](https://aistudio.google.com/api-keys)
-- ~$1 of API credit (each full run costs $0.30-$1.30)
+- A Gemini API key: [aistudio.google.com/api-keys](https://aistudio.google.com/api-keys) (free tier included; billing recommended for uninterrupted runs)
 
 ---
 
@@ -207,9 +208,6 @@ Set your key:
 GEMINI_API_KEY=your-key-here
 ```
 
-> aside negative
->
-> **Billing required.** The Managed agents on the Gemini API charges for token usage. Each full digest run costs ~$0.30-$1.30. Environment compute (CPU, memory, sandbox execution) is free during the preview period. The free tier does not cover the Interactions API: add prepay credits at [aistudio.google.com/billing](https://aistudio.google.com/billing).
 
 ### Install dependencies
 
@@ -240,7 +238,7 @@ cloudshell edit run_digest.py
 
 ### What to add
 
-**TODO 1:** replace `pass` with (ignore TODOs 3, 4 for now — those are for the next step):
+**TODO 1:** replace `pass` with (ignore TODOs 3, 4 for now; those are for the next step):
 
 ```python
     from google import genai
@@ -248,6 +246,7 @@ cloudshell edit run_digest.py
 
     stream = client.interactions.create(
         agent=BASE_AGENT,
+        agent_config={"type": "antigravity", "model": "gemini-3.6-flash"},
         input="Fetch the Hacker News front page and list the top 5 stories.",
         stream=True,
         environment="remote",
@@ -263,22 +262,10 @@ cloudshell edit run_digest.py
 
 `interactions.create()` is the core call. Four parameters make it work:
 
-- **`agent=BASE_AGENT`**: selects the Antigravity agent (`antigravity-preview-05-2026`), a general-purpose managed agent powered by Gemini 3.5 Flash. It comes with three built-in tools enabled by default: `code_execution` (run Bash, Python, Node.js), `google_search`, and `url_context` (fetch and read web pages). Filesystem tools (`read_file`, `write_file`, `list_files`) are enabled automatically when you pass the `environment` parameter. One call provisions a fully managed Ubuntu environment with Python 3.12, Node.js 22, git, pip, and curl pre-installed. No container to build, no deployment to run.
+- **`agent=BASE_AGENT`**: selects the Antigravity agent (`antigravity-preview-05-2026`), a general-purpose managed agent powered by Gemini 3.6 Flash by default. You can configure the underlying model using `agent_config` (options: `gemini-3.6-flash`, `gemini-3.5-flash`, `gemini-3.5-flash-lite`). It comes with three built-in tools enabled by default: `code_execution` (run Bash, Python, Node.js), `google_search`, and `url_context` (fetch and read web pages). Filesystem tools (`read_file`, `write_file`, `list_files`) are enabled automatically when you pass the `environment` parameter. One call provisions a fully managed Ubuntu environment with Python 3.12, Node.js 22, git, pip, and curl pre-installed. No container to build, no deployment to run.
 - **`input`**: the task for this run. The agent browses Hacker News and reasons about the results.
 - **`environment="remote"`**: provisions a fresh cloud sandbox for this interaction.
 - **`stream=True`**: returns an iterable of events instead of blocking. Without it, the call waits 30-90 seconds and returns all output at once as `interaction.output_text`. With streaming you see the agent reason and act as it happens. Streaming is not an advanced feature here: it is the right default, because a 90-second black box gives you no signal about whether the agent is working or stuck.
-
-**What you just provisioned:** every `interactions.create()` call boots a dedicated sandbox:
-
-| Component | Specification |
-|---|---|
-| Operating System | Isolated Ubuntu Linux environment |
-| Pre-installed Runtimes | Python 3.12, Node.js 22, Bash |
-| Compute | 4 CPU cores, 16 GB RAM |
-| Context Management | Auto-compaction triggers at ~135k tokens |
-| Networking | Outbound web access via Egress Proxy |
-
-The agent can install any package with `pip` or `npm`, read and write files, and make outbound web requests. Your machine and credentials are never touched.
 
 **`environment_id`** is a handle to the sandbox that just ran. After `interaction.completed`, the sandbox does not shut down: it stays alive for up to 7 days. The `environment_id` is how you get back to it. Pass it to a second `interactions.create()` call and the agent resumes on the same filesystem, with the same files and installed packages, as if it never left. The next step uses it to download the PDF without re-running the agent, and the step after that uses it to continue the conversation.
 
@@ -297,17 +284,14 @@ You should see live output as the agent works:
   [tool] run_code
 Here are the top 5 stories currently on the Hacker News front page, retrieved via the official Hacker News API:
 
-1. **Qwen 3.6 27B is the sweet spot for local development** — 471 points
-2. **.self: A new top-level domain designed to support self-hosting** — 116 points
+1. **Qwen 3.6 27B is the sweet spot for local development** (471 points)
+2. **.self: A new top-level domain designed to support self-hosting** (116 points)
 ...
 Done. environment_id=e3de58774073f75a6ef42924c6ce2e88
 ```
 
 The API returns a real `environment_id` even with `environment="remote"`. The sandbox ran. What is missing is config: no voice, no skill, no PDF generator. The agent just printed stories as text and stopped. The next step adds those.
 
-> aside positive
->
-> **Why `run_code` and not `url_context`?** The agent has three web tools available (`code_execution`, `google_search`, `url_context`) and picks autonomously. For structured scraping (extracting scores, links, and comment counts), it typically prefers `code_execution`: it writes a Python `requests` script, runs it in the sandbox, and parses the HTML in full Python. You may see `url_context` in other runs; both are valid.
 
 Each line of output maps to an event from `run_stream()`:
 
@@ -355,7 +339,7 @@ Open each file to see what you are loading: `AGENTS.md` sets the editorial voice
 
 Now make two more changes inside `run_digest()`:
 
-**TODO 3:** change `environment` from `"remote"` to the sources dict, and set `input` to `""`:
+**TODO 3:** change `environment` from `"remote"` to the sources dict, and set `input` to `"Generate the digest."`:
 
 ```python
         environment={
@@ -380,16 +364,13 @@ Now make two more changes inside `run_digest()`:
         },
 ```
 
-**TODO 4:** add these lines right after `print(f"\nDone. environment_id={environment_id}")`:
+**TODO 4:** add this line right after `print(f"\nDone. environment_id={environment_id}")`:
 
 ```python
-    set_key(".env", "ENVIRONMENT_ID", environment_id)
-    set_key(".env", "INTERACTION_ID", interaction_id)
+    save_env(ENVIRONMENT_ID=environment_id, INTERACTION_ID=interaction_id)
 ```
 
-(`set_key` is already imported at the top of `run_digest.py`.)
-
-This writes both IDs to `.env` during this run, so the next step can download the PDF without re-running the agent.
+`save_env` is already defined in `run_digest.py`. It writes both IDs to `.env` so the next step can download the PDF without re-running the agent.
 
 ### What each source does
 
@@ -453,7 +434,7 @@ The agent wrote `digest.pdf` to `/workspace/digest.pdf` inside the sandbox. The 
 
 > aside positive
 >
-> **In a real project**, the download would live inside `run_digest()` right after the event loop (same run, same `environment_id`, no separate file). In this codelab it lives in `download_pdf.py` so you can re-download without re-running the agent. The `set_key` lines you added in the previous step write both IDs to `.env` automatically, so this file can read them straight away.
+> **In a real project**, the download would live inside `run_digest()` right after the event loop (same run, same `environment_id`, no separate file). In this codelab it lives in `download_pdf.py` so you can re-download without re-running the agent. The `save_env()` call you added in the previous step writes both IDs to `.env` automatically, so this file can read them straight away.
 
 Install `requests` if needed:
 
@@ -526,7 +507,7 @@ Open `refine_digest.py`. It has three TODOs.
 **TODO 3:** persist the new `interaction_id` back to `.env` after the event loop:
 
 ```python
-set_key(".env", "INTERACTION_ID", interaction_id)
+save_env(INTERACTION_ID=interaction_id)
 ```
 
 Every `interactions.create()` call produces a new `interaction_id`. Writing it back means the next run passes this refinement as `previous_interaction_id`, chaining turns correctly. The sandbox ID never changes so `ENVIRONMENT_ID` does not need to be updated.
@@ -599,6 +580,10 @@ from run_digest import BASE_AGENT, AGENTS_MD, SKILL_MD, GENERATE_PDF_PY
 agent = client.agents.create(
     id="my-digest",
     base_agent=BASE_AGENT,
+    agent_config={
+        "type": "antigravity",
+        "model": "gemini-3.6-flash",
+    },
     description="Daily tech digest with editorial voice and PDF generation.",
     base_environment={
         "type": "remote",
@@ -622,6 +607,8 @@ agent = client.agents.create(
     },
 )
 ```
+
+`agent_config` sets the underlying model. `gemini-3.6-flash` is the default and the best choice for this workflow; `gemini-3.5-flash` and `gemini-3.5-flash-lite` are available if you want faster or lighter runs.
 
 `base_environment` (not `environment`) is the key difference from the inline call in the previous step: the sources are stored on Google's side and mounted automatically on every future invocation. Run it once, not on every digest run.
 
@@ -647,7 +634,7 @@ Open `invoke_agent.py`. It calls the saved agent by ID with no sources:
 ```python
 stream = client.interactions.create(
     agent="my-digest",
-    input="",
+    input="Generate the digest.",
     stream=True,
     environment="remote",
 )
@@ -674,6 +661,214 @@ Done. environment_id=9a1c3e02-...
 
 ---
 
+## Send via Gmail
+
+Duration: 07:00
+
+The agent has generated the digest and saved it to `/workspace/digest.pdf`. So far you have downloaded it locally. This step delivers it directly to your inbox by having the agent call the Gmail REST API from inside the sandbox.
+
+The approach: you obtain an OAuth 2.0 access token locally and pass it to the agent in the `input` prompt. The agent uses `code_execution` to build a MIME email with the PDF attached and POST it to the Gmail API. No custom tools, no MCP server registration.
+
+### Prerequisites
+
+Enable the Gmail API in your GCP project and create an OAuth 2.0 client ID:
+
+1. Go to [console.cloud.google.com/apis/library/gmail.googleapis.com](https://console.cloud.google.com/apis/library/gmail.googleapis.com) and enable the Gmail API.
+2. Go to **APIs & Services > Credentials > Create Credentials > OAuth 2.0 Client ID**.
+3. Application type: **Desktop app**. Download the JSON and save it as `credentials.json` in the project root.
+
+Add your recipient email to `.env`:
+
+```text
+RECIPIENT_EMAIL=you@gmail.com
+```
+
+Install the auth libraries if needed:
+
+```bash
+uv sync
+```
+
+### What to fill in
+
+Open `send_digest.py`. It has two TODOs.
+
+**TODO 1:** load or refresh an OAuth 2.0 access token:
+
+```python
+creds = None
+if TOKEN_FILE.exists():
+    creds = Credentials.from_authorized_user_file(TOKEN_FILE, SCOPES)
+if not creds or not creds.valid:
+    if creds and creds.expired and creds.refresh_token:
+        creds.refresh(Request())
+        TOKEN_FILE.write_text(creds.to_json())
+    else:
+        flow = InstalledAppFlow.from_client_secrets_file("credentials.json", SCOPES)
+        creds = flow.run_local_server(port=8080, open_browser=False)
+        TOKEN_FILE.write_text(creds.to_json())
+```
+
+Remove the `raise NotImplementedError` line after adding it. On first run this opens a browser for the OAuth consent screen. The token is cached in `.gmail_token.json` for future runs.
+
+> aside positive
+>
+> **Cloud Shell users:** `run_local_server` opens a browser tab. In Cloud Shell, use the Web Preview on port 8080 to complete the OAuth flow, or run `send_digest.py` locally for this step.
+
+**TODO 2:** replace `input=""` with the email instructions. The token is already in scope as `creds.token`:
+
+```python
+    input=(
+        "Use the Gmail REST API to send an email:\n"
+        f"  To: {recipient}\n"
+        "  Subject: Tech Digest - <today's date in YYYY-MM-DD format>\n"
+        "  Attachment: /workspace/digest.pdf attached as digest.pdf\n\n"
+        "For the body, read /workspace/summaries.json and format it as a "
+        "human-readable newsletter, NOT raw JSON. Use this structure:\n"
+        "  Tech Digest - <date>\n\n"
+        "  === <source name> ===\n"
+        "  1. <title>\n"
+        "     <summary>\n\n"
+        "Steps:\n"
+        "1. Parse /workspace/summaries.json and build the formatted body text above.\n"
+        "2. Read /workspace/digest.pdf as bytes.\n"
+        "3. Build a MIME multipart message using Python's email library.\n"
+        "4. Base64url-encode the raw message.\n"
+        "5. POST to https://gmail.googleapis.com/gmail/v1/users/me/messages/send "
+        "with Authorization header using this token: "
+        f"{creds.token}"
+    ),
+```
+
+### What each part does
+
+The interaction resumes the same sandbox where the agent already generated `digest.pdf` and `summaries.json`. `previous_interaction_id` gives the agent its conversation history.
+
+The access token is passed in the `input` string. The agent reads it from the prompt and uses it in the `Authorization: Bearer` header when calling the Gmail API. It never touches your local machine or filesystem.
+
+The agent uses `code_execution` to write and run a Python script inside the sandbox: it reads `summaries.json`, formats it as a newsletter, reads `digest.pdf`, builds a MIME multipart message, base64url-encodes it, and POSTs to `https://gmail.googleapis.com/gmail/v1/users/me/messages/send`.
+
+### Verify
+
+```bash
+uv run python send_digest.py
+```
+
+```text
+Sending digest...
+[agent started]
+  [tool] read_file (/workspace/summaries.json)
+  [tool] run_code
+  [tool] run_code
+Email sent successfully.
+Email sent. Check your inbox.
+```
+
+Check your inbox. The email arrives with the newsletter-formatted body and `digest.pdf` attached.
+
+---
+
+## Schedule Daily Runs
+
+Duration: 05:00
+
+Every step so far has been triggered manually. Triggers let you schedule the named agent to run automatically on a cron expression. The agent fires at the scheduled time, runs the full digest workflow, and the environment persists between executions so packages installed on the first run are available on every subsequent run.
+
+```
+Manual:     python run_digest.py     → runs once, now
+Trigger:    client.triggers.create() → runs every morning, automatically
+```
+
+### What to fill in
+
+Open `create_trigger.py`. It has one TODO.
+
+**TODO 1:** fill in the `triggers.create()` call. The trigger runs the full workflow each day: generate the digest AND send it to your inbox. Because access tokens expire in one hour, it injects the refresh token from `.gmail_token.json` as an inline source so the agent can exchange it for a fresh token on each run.
+
+```python
+trigger = client.triggers.create(
+    schedule="0 9 * * *",
+    time_zone="UTC",
+    display_name="daily-tech-digest",
+    max_consecutive_failures=3,
+    execution_timeout_seconds=600,
+    interaction={
+        "agent": "my-digest",
+        "input": (
+            f"Generate the daily tech digest following AGENTS.md instructions. "
+            f"Then send an email to {recipient}:\n"
+            "- Subject: Tech Digest - <today's date in YYYY-MM-DD format>\n"
+            "- Body: the content of /workspace/summaries.json formatted as a readable "
+            "newsletter (NOT raw JSON).\n"
+            "- Attachment: /workspace/digest.pdf\n\n"
+            "For Gmail auth: read /workspace/.gmail_creds.json, POST to "
+            "https://oauth2.googleapis.com/token with grant_type=refresh_token "
+            "and the client_id, client_secret, refresh_token from the file to get an "
+            "access_token. Then POST to "
+            "https://gmail.googleapis.com/gmail/v1/users/me/messages/send "
+            "with Authorization: Bearer <access_token>."
+        ),
+        "environment": {
+            "type": "remote",
+            "sources": [
+                {
+                    "type": "inline",
+                    "target": "/workspace/.gmail_creds.json",
+                    "content": gmail_creds,
+                }
+            ],
+        },
+    },
+)
+```
+
+> aside positive
+>
+> **`schedule` is a standard cron expression.** `"0 9 * * *"` means 9:00am every day. Adjust to your timezone using `time_zone` (IANA format, e.g. `"America/New_York"`, `"Europe/Paris"`).
+
+`execution_timeout_seconds=600` is the default timeout. `max_consecutive_failures=3` pauses the trigger automatically after 3 failed runs in a row (the API default is 5; 3 is more conservative for a workshop).
+
+The `sources` list injects `.gmail_creds.json` into the sandbox at `/workspace/.gmail_creds.json`. The agent reads it, exchanges the refresh token for a fresh access token, and calls the Gmail API. Refresh tokens do not expire, so this works on every scheduled run without any manual token refresh.
+
+Remove the `raise NotImplementedError` line after adding the call.
+
+### Verify
+
+```bash
+uv run python create_trigger.py
+```
+
+```text
+Trigger created: trig_abc123
+Next run:        2026-07-23T09:00:00Z
+```
+
+`create_trigger.py` saves the trigger ID to `.env` automatically.
+
+To check execution history after a run:
+
+```bash
+uv run python check_trigger.py
+```
+
+To fire the trigger immediately without waiting for the next scheduled time:
+
+```bash
+uv run python fire_trigger.py
+```
+
+To pause or delete the trigger:
+
+```bash
+uv run python pause_trigger.py
+```
+
+> aside positive
+>
+> **The trigger already sends the email.** The `create_trigger.py` starter wires the full flow: generate digest, then send via Gmail. The inline source injects the refresh token; the agent exchanges it for a fresh access token on each run.
+
+---
+
 ## Clean Up
 
 Duration: 02:00
@@ -697,10 +892,12 @@ You built a managed agent from scratch, one concept at a time. Here is what each
 | Exercise | Concept | Key API |
 |---|---|---|
 | Make your first call | Provision a real Linux sandbox and stream its events live | `interactions.create(agent, input, environment, stream=True)`, `event.event_type` |
-| Customize the agent | Mount config files; persist IDs to `.env` in the same run | `environment.sources`, `set_key` |
+| Customize the agent | Mount config files; persist IDs to `.env` in the same run | `environment.sources`, `save_env` |
 | Download the PDF | Download the PDF without re-running the agent | Gemini Files API `:download` in `download_pdf.py` |
 | Continue the conversation | Continue the conversation without re-fetching the web | `environment=environment_id`, `previous_interaction_id=interaction_id` |
 | Persist agent config | Persist agent config; invoke by ID, no sources needed | `agents.create()`, `agents.list()` |
+| Send via Gmail | Obtain an OAuth token locally; pass it to the agent, which calls the Gmail REST API via `code_execution` | OAuth 2.0, `client.interactions.create(input=...)` |
+| Schedule daily runs | Run the agent automatically on a cron schedule | `client.triggers.create(schedule, time_zone, interaction)` |
 
 ### Key patterns
 
@@ -711,6 +908,8 @@ You built a managed agent from scratch, one concept at a time. Here is what each
 5. **Two-dimensional state**: `environment_id` tracks files and packages; `previous_interaction_id` tracks conversation context; either can be passed independently
 6. **Snapshot download**: the environment is a full filesystem tar, accessible via the Gemini Files API
 7. **Named agents**: `agents.create()` bakes config permanently; future calls pass only the agent ID and `environment="remote"`, with no sources
+8. **External API calls**: pass a credential in the `input` prompt; the agent writes and runs the integration code inside the sandbox via `code_execution`
+9. **Triggers**: schedule an agent on a cron expression with `client.triggers.create()`; the environment persists across executions
 
 ### ADK + Cloud Run vs. Managed Agents: the difference at a glance
 

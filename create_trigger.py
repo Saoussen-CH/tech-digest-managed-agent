@@ -43,5 +43,6 @@ gmail_creds = json.dumps({
 # }
 raise NotImplementedError("Fill in TODO 1 before running this file.")
 
+save_env(TRIGGER_ID=trigger.id)
 print(f"Trigger created: {trigger.id}")
 print(f"Next run:        {trigger.next_run_time}")

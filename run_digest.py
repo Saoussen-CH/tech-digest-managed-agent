@@ -127,7 +127,7 @@ def run_digest():
     # input="Fetch the Hacker News front page and list the top 5 stories.",
     # stream=True, environment="remote", then pass the stream to run_stream()
     # TODO 3: change environment= to a dict with type="remote" and sources=[AGENTS_MD, SKILL_MD, GENERATE_PDF_PY]
-    #         and set input="" (AGENTS.md already defines the full workflow)
+    #         and set input="Generate the digest."
     pass
     # TODO 4: after print(f"\nDone. environment_id={environment_id}"), call save_env() to persist both IDs
 

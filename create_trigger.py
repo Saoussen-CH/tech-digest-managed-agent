@@ -41,40 +41,7 @@ gmail_creds = json.dumps({
 #                      "content": gmail_creds}],
 #     },
 # }
-trigger = client.triggers.create(
-    schedule="18 21 * * *",
-    time_zone="UTC",
-    display_name="daily-tech-digest",
-    max_consecutive_failures=3,
-    execution_timeout_seconds=600,
-    interaction={
-        "agent": "my-digest",
-        "input": (
-            f"Generate the daily tech digest following AGENTS.md instructions. "
-            f"Then send an email to {recipient}:\n"
-            "- Subject: Tech Digest - <today's date in YYYY-MM-DD format>\n"
-            "- Body: the content of /workspace/summaries.json formatted as a readable "
-            "newsletter (NOT raw JSON).\n"
-            "- Attachment: /workspace/digest.pdf\n\n"
-            "For Gmail auth: read /workspace/.gmail_creds.json, POST to "
-            "https://oauth2.googleapis.com/token with grant_type=refresh_token "
-            "and the client_id, client_secret, refresh_token from the file to get an "
-            "access_token. Then POST to "
-            "https://gmail.googleapis.com/gmail/v1/users/me/messages/send "
-            "with Authorization: Bearer <access_token>."
-        ),
-        "environment": {
-            "type": "remote",
-            "sources": [
-                {
-                    "type": "inline",
-                    "target": "/workspace/.gmail_creds.json",
-                    "content": gmail_creds,
-                }
-            ],
-        },
-    },
-)
+raise NotImplementedError("Fill in TODO 1 before running this file.")
 
 save_env(TRIGGER_ID=trigger.id)
 print(f"Trigger created: {trigger.id}")

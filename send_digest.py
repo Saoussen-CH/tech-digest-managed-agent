@@ -33,17 +33,7 @@ TOKEN_FILE = Path(".gmail_token.json")
 # - If creds are expired but have a refresh_token, call creds.refresh(Request()) and save.
 # - Otherwise run InstalledAppFlow.from_client_secrets_file("credentials.json", SCOPES)
 #   with flow.run_local_server(port=8080, open_browser=False) and save.
-creds = None
-if TOKEN_FILE.exists():
-    creds = Credentials.from_authorized_user_file(TOKEN_FILE, SCOPES)
-if not creds or not creds.valid:
-    if creds and creds.expired and creds.refresh_token:
-        creds.refresh(Request())
-        TOKEN_FILE.write_text(creds.to_json())
-    else:
-        flow = InstalledAppFlow.from_client_secrets_file("credentials.json", SCOPES)
-        creds = flow.run_local_server(port=8080, open_browser=False)
-        TOKEN_FILE.write_text(creds.to_json())
+raise NotImplementedError("Fill in TODO 1 before running this file.")
 
 client = genai.Client()
 print("Sending digest...", flush=True)
@@ -55,26 +45,7 @@ stream = client.interactions.create(
     # (NOT raw JSON), attach /workspace/digest.pdf, and POST to the Gmail REST API
     # (https://gmail.googleapis.com/gmail/v1/users/me/messages/send) using creds.token
     # in the Authorization header.
-    input=(
-        "Use the Gmail REST API to send an email:\n"
-        f"  To: {recipient}\n"
-        "  Subject: Tech Digest - <today's date in YYYY-MM-DD format>\n"
-        "  Attachment: /workspace/digest.pdf attached as digest.pdf\n\n"
-        "For the body, read /workspace/summaries.json and format it as a "
-        "human-readable newsletter, NOT raw JSON. Use this structure:\n"
-        "  Tech Digest - <date>\n\n"
-        "  === <source name> ===\n"
-        "  1. <title>\n"
-        "     <summary>\n\n"
-        "Steps:\n"
-        "1. Parse /workspace/summaries.json and build the formatted body text above.\n"
-        "2. Read /workspace/digest.pdf as bytes.\n"
-        "3. Build a MIME multipart message using Python's email library.\n"
-        "4. Base64url-encode the raw message.\n"
-        "5. POST to https://gmail.googleapis.com/gmail/v1/users/me/messages/send "
-        "with Authorization header using this token: "
-        f"{creds.token}"
-    ),
+    input="",  # replace with your prompt
     environment=environment_id,
     previous_interaction_id=interaction_id,
     stream=True,

@@ -11,7 +11,7 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$SCRIPT_DIR"
 
-CODELAB_ID="managed-agents-gemini-api"
+CODELAB_ID="tech-digest-managed-agent"
 DOCS_DIR="$SCRIPT_DIR/../docs"
 
 rm -rf "$CODELAB_ID"

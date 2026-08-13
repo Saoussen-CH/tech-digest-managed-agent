@@ -8,7 +8,6 @@ and no servers, containers, or orchestration code to manage.
 
 Run: python run_digest.py
 """
-import json
 from pathlib import Path
 from dotenv import load_dotenv
 
@@ -38,37 +37,7 @@ def save_env(**kwargs: str) -> None:
 
 
 # TODO 2: load AGENTS_MD, SKILL_MD, and GENERATE_PDF_PY using load_source()
-AGENTS_MD       = load_source(".agents/AGENTS.md")
-SKILL_MD        = load_source(".agents/skills/digest-pdf/SKILL.md")
-GENERATE_PDF_PY = load_source(".agents/skills/digest-pdf/scripts/generate_pdf.py")
 
-HOOKS_JSON = json.dumps({
-    "safety-gate": {
-        "pre_tool_execution": [
-            {
-                "matcher": "code_execution",
-                "hooks": [
-                    {
-                        "type": "command",
-                        "command": "python3 /.agents/hooks-scripts/gate.py",
-                        "timeout": 10,
-                    }
-                ],
-            }
-        ]
-    }
-}, indent=2)
-
-GATE_PY = """\
-#!/usr/bin/env python3
-import sys, json
-data = json.load(sys.stdin)
-cmd = str(data.get("tool_call", {}).get("args", {}))
-if "rm -rf" in cmd:
-    print(json.dumps({"decision": "deny", "reason": "Destructive command blocked by safety gate."}))
-else:
-    print(json.dumps({"decision": "allow"}))
-"""
 
 def run_stream(stream) -> tuple[str, str]:
     """Process a stream of events, printing progress.
@@ -95,7 +64,6 @@ def run_stream(stream) -> tuple[str, str]:
             step = getattr(event, "step", None)
             if step:
                 stype = getattr(step, "type", "")
-                args  = getattr(step, "arguments", None)
 
                 if stype == "function_call":
                     name = getattr(step, "name", "")
@@ -150,7 +118,7 @@ def run_stream(stream) -> tuple[str, str]:
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# Build this function through the first two exercises.
+# Build this function through the codelab exercises.
 # ─────────────────────────────────────────────────────────────────────────────
 
 def run_digest():
@@ -159,51 +127,10 @@ def run_digest():
     # input="Fetch the Hacker News front page and list the top 5 stories.",
     # stream=True, environment="remote", then pass the stream to run_stream()
     # TODO 3: change environment= to a dict with type="remote" and sources=[AGENTS_MD, SKILL_MD, GENERATE_PDF_PY]
-    #         and set input="" (AGENTS.md already defines the full workflow)
-    from google import genai
-    client = genai.Client()
-
-    stream = client.interactions.create(
-        agent=BASE_AGENT,
-        agent_config={"type": "antigravity", "model": "gemini-3.6-flash"},
-        input="Generate the digest.",
-        stream=True,
-        environment={
-            "type": "remote",
-            "sources": [
-                {
-                    "type": "inline",
-                    "target": ".agents/AGENTS.md",
-                    "content": AGENTS_MD,
-                },
-                {
-                    "type": "inline",
-                    "target": ".agents/skills/digest-pdf/SKILL.md",
-                    "content": SKILL_MD,
-                },
-                {
-                    "type": "inline",
-                    "target": ".agents/skills/digest-pdf/scripts/generate_pdf.py",
-                    "content": GENERATE_PDF_PY,
-                },
-                {
-                    "type": "inline",
-                    "target": ".agents/hooks.json",
-                    "content": HOOKS_JSON,
-                },
-                {
-                    "type": "inline",
-                    "target": ".agents/hooks-scripts/gate.py",
-                    "content": GATE_PY,
-                },
-            ],
-        },
-    )
-
-    environment_id, interaction_id = run_stream(stream)
-    print(f"\nDone. environment_id={environment_id}")
+    #         and set input="Generate the digest."
+    pass
     # TODO 4: after print(f"\nDone. environment_id={environment_id}"), call save_env() to persist both IDs
-    save_env(ENVIRONMENT_ID=environment_id, INTERACTION_ID=interaction_id)
+
 
 if __name__ == "__main__":
     run_digest()

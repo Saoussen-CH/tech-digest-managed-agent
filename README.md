@@ -1,4 +1,4 @@
-# Build a Managed Tech Digest Agent with the Gemini API
+# Build a Daily Tech Digest Agent with Managed Agents on the Gemini API
 
 Codelab starter repo. Follow the codelab to build a managed agent that fetches live tech news, writes editorial summaries, and generates a PDF, powered by [Managed agents on the Gemini API](https://ai.google.dev/gemini-api/docs/managed-agents).
 

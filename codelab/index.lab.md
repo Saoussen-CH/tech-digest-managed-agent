@@ -11,7 +11,7 @@ keywords: docType:Codelab, category:Cloud, category:AI, product:GeminiAPI
 
 ---
 
-# Build a Managed Tech Digest Agent with the Gemini API
+# Build a Daily Tech Digest Agent with Managed Agents on the Gemini API
 
 ## Overview
 

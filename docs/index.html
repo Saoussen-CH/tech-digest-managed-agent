@@ -778,6 +778,10 @@ Next run:        2026-07-23T09:00:00Z
 </td><td colspan="1" rowspan="1"><p>Mount config files; persist IDs to <code>.env</code> in the same run</p>
 </td><td colspan="1" rowspan="1"><p><code>environment.sources</code>, <code>save_env</code></p>
 </td></tr>
+<tr><td colspan="1" rowspan="1"><p>Add a safety hook</p>
+</td><td colspan="1" rowspan="1"><p>Intercept tool calls before they execute; deny destructive commands</p>
+</td><td colspan="1" rowspan="1"><p><code>hooks.json</code>, <code>pre_tool_execution</code>, <code>gate.py</code></p>
+</td></tr>
 <tr><td colspan="1" rowspan="1"><p>Download the PDF</p>
 </td><td colspan="1" rowspan="1"><p>Download the PDF without re-running the agent</p>
 </td><td colspan="1" rowspan="1"><p>Gemini Files API <code>:download</code> in <code>download_pdf.py</code></p>
@@ -808,6 +812,7 @@ Next run:        2026-07-23T09:00:00Z
 <li><strong>Two-dimensional state</strong>: <code>environment_id</code> tracks files and packages; <code>previous_interaction_id</code> tracks conversation context; either can be passed independently</li>
 <li><strong>Snapshot download</strong>: the environment is a full filesystem tar, accessible via the Gemini Files API</li>
 <li><strong>Named agents</strong>: <code>agents.create()</code> bakes config permanently; future calls pass only the agent ID and <code>environment="remote"</code>, with no sources</li>
+<li><strong>Hooks</strong>: <code>hooks.json</code> + a gate script intercept tool calls before they execute; a <code>deny</code> response cancels the call and the agent self-corrects</li>
 <li><strong>External API calls</strong>: pass a credential in the <code>input</code> prompt; the agent writes and runs the integration code inside the sandbox via <code>code_execution</code></li>
 <li><strong>Triggers</strong>: schedule an agent on a cron expression with <code>client.triggers.create()</code>; the environment persists across executions</li>
 </ol>

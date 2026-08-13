@@ -27,9 +27,10 @@ In this codelab you will build exactly that agent: from an empty function to a w
 
 - Create and run your first managed agent in a real Linux sandbox
 - Customize the agent with editorial voice, web sources, and a PDF skill
-- Save the agent config and invoke it by ID in future runs
+- Add a safety hook to block destructive commands before they run
 - Download the PDF the agent generated
 - Refine the digest in a multi-turn conversation without re-fetching the web
+- Save the agent config and invoke it by ID in future runs
 - Send the digest to your inbox via the Gmail API
 - Schedule the agent to run and send automatically every day
 
@@ -422,7 +423,76 @@ I have successfully generated today's tech news digest and saved the formatted d
 Done. environment_id=4129ffd75574e308748e9425d7ec828f
 ```
 
-`environment_id` is now a real value: the sandbox ran with your config files and the agent created `digest.pdf`. The next step downloads it.
+`environment_id` is now a real value: the sandbox ran with your config files and the agent created `digest.pdf`. The next step adds a safety hook before downloading.
+
+---
+
+## Add a Safety Hook
+
+Duration: 05:00
+
+Hooks let you run a script inside the sandbox **before** or **after** each tool call. The digest agent uses `code_execution` to run Python scripts, so a `pre_tool_execution` hook can intercept those calls and block destructive shell commands before they execute.
+
+The runtime reads `.agents/hooks.json` from the sandbox. Before each matching tool call it pipes the call details to your gate script on `stdin`. The script prints `{"decision": "allow"}` or `{"decision": "deny", "reason": "..."}` to `stdout`. A deny cancels the tool call and the agent sees your reason and self-corrects.
+
+### What to add
+
+Open `run_digest.py` and add these two constants near the top, after the existing `load_source` calls:
+
+```python
+import json
+
+HOOKS_JSON = json.dumps({
+    "safety-gate": {
+        "pre_tool_execution": [
+            {
+                "matcher": "code_execution",
+                "hooks": [
+                    {
+                        "type": "command",
+                        "command": "python3 /.agents/hooks-scripts/gate.py",
+                        "timeout": 10,
+                    }
+                ],
+            }
+        ]
+    }
+}, indent=2)
+
+GATE_PY = """\
+#!/usr/bin/env python3
+import sys, json
+data = json.load(sys.stdin)
+cmd = str(data.get("tool_call", {}).get("args", {}))
+if "rm -rf" in cmd:
+    print(json.dumps({"decision": "deny", "reason": "Destructive command blocked by safety gate."}))
+else:
+    print(json.dumps({"decision": "allow"}))
+"""
+```
+
+Then add two more entries to the `sources` list inside `interactions.create()`:
+
+```python
+{"type": "inline", "target": ".agents/hooks.json",            "content": HOOKS_JSON},
+{"type": "inline", "target": ".agents/hooks-scripts/gate.py", "content": GATE_PY},
+```
+
+> aside positive
+>
+> The hook script path starts with `/.agents/` (absolute) in the `command` field, but the `target` in `sources` uses a relative path (`agents/hooks-scripts/gate.py`). Both refer to the same file inside the sandbox.
+
+### How hooks fire in the digest run
+
+Every time the agent calls `code_execution` to run a Python script or shell command, the runtime pipes the call details to `gate.py` first. If the command contains `rm -rf`, the hook returns `deny` and the agent receives the rejection reason and retries with a safe alternative. All other code execution calls pass through unchanged.
+
+### Verify
+
+```bash
+uv run python run_digest.py
+```
+
+The output is identical to before: the safety gate allows all normal PDF-generation commands. To confirm the hook fires, temporarily change the agent input to ask it to run `rm -rf /tmp/test` — you will see the agent report that the command was blocked and choose an alternative.
 
 ---
 
@@ -893,6 +963,7 @@ You built a managed agent from scratch, one concept at a time. Here is what each
 |---|---|---|
 | Make your first call | Provision a real Linux sandbox and stream its events live | `interactions.create(agent, input, environment, stream=True)`, `event.event_type` |
 | Customize the agent | Mount config files; persist IDs to `.env` in the same run | `environment.sources`, `save_env` |
+| Add a safety hook | Intercept tool calls before they execute; deny destructive commands | `hooks.json`, `pre_tool_execution`, `gate.py` |
 | Download the PDF | Download the PDF without re-running the agent | Gemini Files API `:download` in `download_pdf.py` |
 | Continue the conversation | Continue the conversation without re-fetching the web | `environment=environment_id`, `previous_interaction_id=interaction_id` |
 | Persist agent config | Persist agent config; invoke by ID, no sources needed | `agents.create()`, `agents.list()` |
@@ -908,8 +979,9 @@ You built a managed agent from scratch, one concept at a time. Here is what each
 5. **Two-dimensional state**: `environment_id` tracks files and packages; `previous_interaction_id` tracks conversation context; either can be passed independently
 6. **Snapshot download**: the environment is a full filesystem tar, accessible via the Gemini Files API
 7. **Named agents**: `agents.create()` bakes config permanently; future calls pass only the agent ID and `environment="remote"`, with no sources
-8. **External API calls**: pass a credential in the `input` prompt; the agent writes and runs the integration code inside the sandbox via `code_execution`
-9. **Triggers**: schedule an agent on a cron expression with `client.triggers.create()`; the environment persists across executions
+8. **Hooks**: `hooks.json` + a gate script intercept tool calls before they execute; a `deny` response cancels the call and the agent self-corrects
+9. **External API calls**: pass a credential in the `input` prompt; the agent writes and runs the integration code inside the sandbox via `code_execution`
+10. **Triggers**: schedule an agent on a cron expression with `client.triggers.create()`; the environment persists across executions
 
 ### ADK + Cloud Run vs. Managed Agents: the difference at a glance
 

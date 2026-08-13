@@ -11,17 +11,22 @@ An agent that runs in a Google-hosted Linux sandbox and:
 1. Fetches today's headlines from Hacker News, TechCrunch, and The Verge
 2. Writes sharp editorial summaries in a configured voice
 3. Generates a formatted PDF and saves it to `/workspace/digest.pdf`
+4. Delivers the digest to your inbox via the Gmail API
+5. Runs automatically every day on a cron schedule
 
 ## Repo layout
 
 ```
-run_digest.py        # Step 1 & 2: first agent call, then customize with voice + skill
-download_pdf.py      # Step 3: download digest.pdf from the sandbox
-refine_digest.py     # Step 4: multi-turn: ask the agent to refine the digest
-save_agent.py        # Step 5: save your configured agent by ID
-invoke_agent.py      # Step 5: invoke the saved agent
-send_digest.py       # Step 6: deliver the digest via Gmail MCP
-create_trigger.py    # Step 7: schedule daily runs with triggers
+run_digest.py        # Steps 1-3: first call, customize with voice + skill, add safety hook
+download_pdf.py      # Step 4: download digest.pdf from the sandbox
+refine_digest.py     # Step 5: multi-turn: ask the agent to refine the digest
+save_agent.py        # Step 6: save your configured agent by ID
+invoke_agent.py      # Step 6: invoke the saved agent
+send_digest.py       # Step 7: deliver the digest via the Gmail API
+create_trigger.py    # Step 8: schedule daily runs with triggers
+check_trigger.py     # helper: check trigger status
+fire_trigger.py      # helper: fire the trigger immediately
+pause_trigger.py     # helper: pause or delete the trigger
 delete_agent.py      # cleanup helper
 .agents/
   AGENTS.md          # editorial voice loaded into every run

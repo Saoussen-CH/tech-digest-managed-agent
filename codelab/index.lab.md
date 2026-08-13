@@ -1,6 +1,6 @@
 ---
 id: tech-digest-managed-agent
-summary: Build a managed agent that fetches live tech news, writes editorial summaries, and generates a PDF, powered by Managed agents on the Gemini API.
+summary: Build a managed agent that fetches live tech news, writes editorial summaries, generates a PDF, delivers it via Gmail, and runs on a daily schedule, powered by Managed Agents on the Gemini API.
 status: Published
 authors: Saoussen Chaabnia & Mete Atamel
 categories: AI, Google Cloud, Gemini API

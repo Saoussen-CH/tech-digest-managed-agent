@@ -13,6 +13,7 @@ def fetch_pdf(environment_id: str) -> bytes:
     api_key = os.environ["GEMINI_API_KEY"]
 
     # TODO 1: Download the environment snapshot from the Gemini Files API.
+    # URL: https://generativelanguage.googleapis.com/v1beta/files/environment-{environment_id}:download
     # Use requests.get() with params={"alt": "media"} and headers={"x-goog-api-key": api_key}.
     # Call r.raise_for_status() after.
     raise NotImplementedError("Fill in TODO 1 before running this file.")

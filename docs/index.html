@@ -21,12 +21,12 @@
 </head>
 <body>
   <google-codelab-analytics gaid="UA-49880327-14" ga4id=""></google-codelab-analytics>
-  <google-codelab codelab-gaid=""
+  <google-codelab codelab-gaid="UA-52746336-1"
                   codelab-ga4id=""
-                  id="managed-agents-gemini-api"
+                  id="tech-digest-managed-agent"
                   title="Build a Daily Tech Digest Agent with Managed Agents on the Gemini API"
                   environment="web"
-                  feedback-link="https://github.com/googlecodelabs/feedback/issues/new?title=[managed-agents-gemini-api]">
+                  feedback-link="https://github.com/googlecodelabs/feedback/issues/new?title=[tech-digest-managed-agent]">
     
       <google-codelab-step label="Overview" duration="5">
         <p>The AI and tech landscape moves faster than anyone can track. New models, papers, and products drop daily. A digest agent that fetches today&#39;s headlines, writes sharp summaries, and generates a PDF every morning would solve that, but building one used to mean picking a framework, defining tools in Python, writing an orchestration loop, packaging a container, and deploying to Cloud Run. All of that before the agent had made a single web request.</p>
@@ -37,9 +37,9 @@
 <li>Create and run your first managed agent in a real Linux sandbox</li>
 <li>Customize the agent with editorial voice, web sources, and a PDF skill</li>
 <li>Add a safety hook to block destructive commands before they run</li>
-<li>Save the agent config and invoke it by ID in future runs</li>
 <li>Download the PDF the agent generated</li>
 <li>Refine the digest in a multi-turn conversation without re-fetching the web</li>
+<li>Save the agent config and invoke it by ID in future runs</li>
 <li>Send the digest to your inbox via the Gmail API</li>
 <li>Schedule the agent to run and send automatically every day</li>
 </ul>
@@ -82,7 +82,7 @@ from google.adk.tools import google_search, built_in_code_execution
 
 agent = LlmAgent(
     name=&#34;digest-agent&#34;,
-    model=&#34;gemini-2.0-flash&#34;,
+    model=MODEL,
     instruction=AGENTS_MD,          # your editorial voice and rules
     tools=[google_search, built_in_code_execution],
 )
@@ -115,7 +115,7 @@ client = genai.Client()
 
 stream = client.interactions.create(
     agent=&#34;antigravity-preview-05-2026&#34;,
-    input=&#34;&#34;,
+    input=&#34;Generate the digest.&#34;,
     stream=True,
     environment={
         &#34;type&#34;: &#34;remote&#34;,
@@ -230,7 +230,7 @@ cloudshell edit .env
 
     stream = client.interactions.create(
         agent=BASE_AGENT,
-        agent_config={&#34;type&#34;: &#34;antigravity&#34;, &#34;model&#34;: &#34;gemini-3.6-flash&#34;},
+        agent_config={&#34;type&#34;: &#34;antigravity&#34;, &#34;model&#34;: &#34;gemini-3.7-flash&#34;},
         input=&#34;Fetch the Hacker News front page and list the top 5 stories.&#34;,
         stream=True,
         environment=&#34;remote&#34;,
@@ -243,7 +243,7 @@ cloudshell edit .env
 <p><code>genai.Client()</code> reads <code>GEMINI_API_KEY</code> from the environment. Everything else goes through this client.</p>
 <p><code>interactions.create()</code> is the core call. Four parameters make it work:</p>
 <ul>
-<li><strong><code>agent=BASE_AGENT</code></strong>: selects the Antigravity agent (<code>antigravity-preview-05-2026</code>), a general-purpose managed agent powered by Gemini 3.6 Flash by default. You can configure the underlying model using <code>agent_config</code> (options: <code>gemini-3.6-flash</code>, <code>gemini-3.5-flash</code>, <code>gemini-3.5-flash-lite</code>). It comes with three built-in tools enabled by default: <code>code_execution</code> (run Bash, Python, Node.js), <code>google_search</code>, and <code>url_context</code> (fetch and read web pages). Filesystem tools (<code>read_file</code>, <code>write_file</code>, <code>list_files</code>) are enabled automatically when you pass the <code>environment</code> parameter. One call provisions a fully managed Ubuntu environment with Python 3.12, Node.js 22, git, pip, and curl pre-installed. No container to build, no deployment to run.</li>
+<li><strong><code>agent=BASE_AGENT</code></strong>: selects the Antigravity agent (<code>antigravity-preview-05-2026</code>), a general-purpose managed agent powered by Gemini 3.7 Flash by default. You can configure the underlying model using <code>agent_config</code> (options: <code>gemini-3.7-flash</code>, <code>gemini-3.6-flash</code>, <code>gemini-3.5-flash</code>, <code>gemini-3.5-flash-lite</code>). It comes with three built-in tools enabled by default: <code>code_execution</code> (run Bash, Python, Node.js), <code>google_search</code>, and <code>url_context</code> (fetch and read web pages). Filesystem tools (<code>read_file</code>, <code>write_file</code>, <code>list_files</code>) are enabled automatically when you pass the <code>environment</code> parameter. One call provisions a fully managed Ubuntu environment with Python 3.12, Node.js 22, git, pip, and curl pre-installed. No container to build, no deployment to run.</li>
 <li><strong><code>input</code></strong>: the task for this run. The agent browses Hacker News and reasons about the results.</li>
 <li><strong><code>environment="remote"</code></strong>: provisions a fresh cloud sandbox for this interaction.</li>
 <li><strong><code>stream=True</code></strong>: returns an iterable of events instead of blocking. Without it, the call waits 30-90 seconds and returns all output at once as <code>interaction.output_text</code>. With streaming you see the agent reason and act as it happens. Streaming is not an advanced feature here: it is the right default, because a 90-second black box gives you no signal about whether the agent is working or stuck.</li>
@@ -308,8 +308,6 @@ GENERATE_PDF_PY = load_source(&#34;.agents/skills/digest-pdf/scripts/generate_pd
 </code></pre>
 <p>Open each file to see what you are loading: <code>AGENTS.md</code> sets the editorial voice and workflow rules; <code>SKILL.md</code> is the step-by-step PDF playbook; <code>generate_pdf.py</code> is the pre-built renderer the agent will run.</p>
 <aside class="special"><p><strong>Why </strong><strong><code>AGENTS.md</code></strong><strong> instead of </strong><strong><code>system_instruction</code></strong><strong>?</strong> The Interactions API also accepts a <code>system_instruction</code> string parameter directly. Both approaches work and are additive when used together. <code>AGENTS.md</code> is the better fit here because it lives alongside your code in the repo, is version-controlled with the rest of the project, and is always in the agent&#39;s context from the first token. Use <code>system_instruction</code> for quick per-call tweaks; use <code>AGENTS.md</code> for long-form persona definitions and guidelines you want to version alongside your agent.</p>
-</aside>
-<aside class="special"><p><strong>Does </strong><strong><code>input</code></strong><strong> matter when </strong><strong><code>AGENTS.md</code></strong><strong> is loaded?</strong> Once <code>AGENTS.md</code> is mounted via <code>sources</code>, it defines the full workflow: which sources to fetch, how to summarize, where to save the PDF. The <code>input</code> field can be empty (<code>""</code>). The agent reads <code>AGENTS.md</code> at startup and proceeds autonomously. You can still pass a prompt to override or extend the instructions for a specific run, but it is not required.</p>
 </aside>
 <p>Now make two more changes inside <code>run_digest()</code>:</p>
 <p><strong>TODO 3:</strong> change <code>environment</code> from <code>"remote"</code> to the sources dict, and set <code>input</code> to <code>"Generate the digest."</code>:</p>
@@ -388,28 +386,28 @@ GENERATE_PDF_PY = load_source(&#34;.agents/skills/digest-pdf/scripts/generate_pd
 I have successfully generated today&#39;s tech news digest and saved the formatted document to /workspace/digest.pdf.
 Done. environment_id=4129ffd75574e308748e9425d7ec828f
 </code></pre>
-<p><code>environment_id</code> is now a real value: the sandbox ran with your config files and the agent created <code>digest.pdf</code>. The next step downloads it.</p>
+<p><code>environment_id</code> is now a real value: the sandbox ran with your config files and the agent created <code>digest.pdf</code>. The next step adds a safety hook before downloading.</p>
 
 
       </google-codelab-step>
-
+    
       <google-codelab-step label="Add a Safety Hook" duration="5">
         <p>Hooks let you run a script inside the sandbox <strong>before</strong> or <strong>after</strong> each tool call. The digest agent uses <code>code_execution</code> to run Python scripts, so a <code>pre_tool_execution</code> hook can intercept those calls and block destructive shell commands before they execute.</p>
 <p>The runtime reads <code>.agents/hooks.json</code> from the sandbox. Before each matching tool call it pipes the call details to your gate script on <code>stdin</code>. The script prints <code>{"decision": "allow"}</code> or <code>{"decision": "deny", "reason": "..."}</code> to <code>stdout</code>. A deny cancels the tool call and the agent sees your reason and self-corrects.</p>
 <h2 is-upgraded>What to add</h2>
-<p>Open <code>run_digest.py</code> and add these two constants near the top (after the existing <code>load_source</code> calls):</p>
+<p><strong>TODO 5:</strong> in <code>run_digest.py</code>, add these two constants near the top, after the existing <code>load_source</code> calls:</p>
 <pre><code language="language-python" class="language-python">import json
 
 HOOKS_JSON = json.dumps({
-    "safety-gate": {
-        "pre_tool_execution": [
+    &#34;safety-gate&#34;: {
+        &#34;pre_tool_execution&#34;: [
             {
-                "matcher": "code_execution",
-                "hooks": [
+                &#34;matcher&#34;: &#34;code_execution&#34;,
+                &#34;hooks&#34;: [
                     {
-                        "type": "command",
-                        "command": "python3 /.agents/hooks-scripts/gate.py",
-                        "timeout": 10,
+                        &#34;type&#34;: &#34;command&#34;,
+                        &#34;command&#34;: &#34;python3 /.agents/hooks-scripts/gate.py&#34;,
+                        &#34;timeout&#34;: 10,
                     }
                 ],
             }
@@ -417,30 +415,33 @@ HOOKS_JSON = json.dumps({
     }
 }, indent=2)
 
-GATE_PY = """\
+GATE_PY = &#34;&#34;&#34;\
 #!/usr/bin/env python3
 import sys, json
 data = json.load(sys.stdin)
-cmd = str(data.get("tool_call", {}).get("args", {}))
-if "rm -rf" in cmd:
-    print(json.dumps({"decision": "deny", "reason": "Destructive command blocked by safety gate."}))
+cmd = str(data.get(&#34;tool_call&#34;, {}).get(&#34;args&#34;, {}))
+if &#34;rm -rf&#34; in cmd:
+    print(json.dumps({&#34;decision&#34;: &#34;deny&#34;, &#34;reason&#34;: &#34;Destructive command blocked by safety gate.&#34;}))
 else:
-    print(json.dumps({"decision": "allow"}))
-"""
+    print(json.dumps({&#34;decision&#34;: &#34;allow&#34;}))
+&#34;&#34;&#34;
 </code></pre>
-<p>Then add two more entries to the <code>sources</code> list inside <code>interactions.create()</code>:</p>
-<pre><code language="language-python" class="language-python">{"type": "inline", "target": ".agents/hooks.json",              "content": HOOKS_JSON},
-{"type": "inline", "target": ".agents/hooks-scripts/gate.py",   "content": GATE_PY},
+<p><strong>TODO 6:</strong> add two more entries to the <code>sources</code> list inside <code>interactions.create()</code>:</p>
+<pre><code language="language-python" class="language-python">{&#34;type&#34;: &#34;inline&#34;, &#34;target&#34;: &#34;.agents/hooks.json&#34;,            &#34;content&#34;: HOOKS_JSON},
+{&#34;type&#34;: &#34;inline&#34;, &#34;target&#34;: &#34;.agents/hooks-scripts/gate.py&#34;, &#34;content&#34;: GATE_PY},
 </code></pre>
-<aside class="special"><p>The hook script path starts with <code>/.agents/</code> (absolute) in the <code>command</code> field, but the <code>target</code> in <code>sources</code> uses a relative path (<code>.agents/hooks-scripts/gate.py</code>). Both refer to the same file inside the sandbox.</p></aside>
+<aside class="special"><p>The hook script path starts with <code>/.agents/</code> (absolute) in the <code>command</code> field, but the <code>target</code> in <code>sources</code> uses a relative path (<code>agents/hooks-scripts/gate.py</code>). Both refer to the same file inside the sandbox.</p>
+</aside>
 <h2 is-upgraded>How hooks fire in the digest run</h2>
 <p>Every time the agent calls <code>code_execution</code> to run a Python script or shell command, the runtime pipes the call details to <code>gate.py</code> first. If the command contains <code>rm -rf</code>, the hook returns <code>deny</code> and the agent receives the rejection reason and retries with a safe alternative. All other code execution calls pass through unchanged.</p>
 <h2 is-upgraded>Verify</h2>
 <pre><code language="language-bash" class="language-bash">uv run python run_digest.py
 </code></pre>
 <p>The output is identical to before: the safety gate allows all normal PDF-generation commands. To confirm the hook fires, temporarily change the agent input to ask it to run <code>rm -rf /tmp/test</code> — you will see the agent report that the command was blocked and choose an alternative.</p>
-      </google-codelab-step>
 
+
+      </google-codelab-step>
+    
       <google-codelab-step label="Download the PDF" duration="5">
         <p>The agent wrote <code>digest.pdf</code> to <code>/workspace/digest.pdf</code> inside the sandbox. The environment snapshot is available as a tar archive via the Gemini Files API.</p>
 <aside class="special"><p><strong>In a real project</strong>, the download would live inside <code>run_digest()</code> right after the event loop (same run, same <code>environment_id</code>, no separate file). In this codelab it lives in <code>download_pdf.py</code> so you can re-download without re-running the agent. The <code>save_env()</code> call you added in the previous step writes both IDs to <code>.env</code> automatically, so this file can read them straight away.</p>
@@ -543,7 +544,7 @@ Named agent:    bake once → invoke by ID, no sources
     base_agent=BASE_AGENT,
     agent_config={
         &#34;type&#34;: &#34;antigravity&#34;,
-        &#34;model&#34;: &#34;gemini-3.6-flash&#34;,
+        &#34;model&#34;: &#34;gemini-3.7-flash&#34;,
     },
     description=&#34;Daily tech digest with editorial voice and PDF generation.&#34;,
     base_environment={
@@ -568,7 +569,7 @@ Named agent:    bake once → invoke by ID, no sources
     },
 )
 </code></pre>
-<p><code>agent_config</code> sets the underlying model. <code>gemini-3.6-flash</code> is the default and the best choice for this workflow; <code>gemini-3.5-flash</code> and <code>gemini-3.5-flash-lite</code> are available if you want faster or lighter runs.</p>
+<p><code>agent_config</code> sets the underlying model. <code>gemini-3.7-flash</code> is the default and the best choice for this workflow; <code>gemini-3.6-flash</code>, <code>gemini-3.5-flash</code>, and <code>gemini-3.5-flash-lite</code> are available if you want a lighter or lower-cost run.</p>
 <p><code>base_environment</code> (not <code>environment</code>) is the key difference from the inline call in the previous step: the sources are stored on Google&#39;s side and mounted automatically on every future invocation. Run it once, not on every digest run.</p>
 <h2 is-upgraded>Verify: save the agent</h2>
 <pre><code language="language-bash" class="language-bash">uv run python save_agent.py
@@ -609,14 +610,9 @@ Done. environment_id=9a1c3e02-...
 <h2 is-upgraded>Prerequisites</h2>
 <p>Enable the Gmail API in your GCP project and create an OAuth 2.0 client ID:</p>
 <ol type="1">
-<li>Go to <a href="https://console.cloud.google.com/apis/library/gmail.googleapis.com" target="_blank">console.cloud.google.com/apis/library/gmail.googleapis.com</a> and click <strong>Enable</strong>.</li>
-<li>Go to <strong>APIs &amp; Services &gt; OAuth consent screen</strong>. Choose <strong>External</strong> and click <strong>Create</strong>.</li>
-<li>Fill in the required fields: <strong>App name</strong> (e.g. <code>tech-digest</code>), <strong>User support email</strong>, and <strong>Developer contact email</strong>. Click <strong>Save and Continue</strong>.</li>
-<li>On the <strong>Scopes</strong> page, click <strong>Add or Remove Scopes</strong>, search for <code>gmail.send</code>, check <strong>https://mail.google.com/</strong>, and click <strong>Update</strong>. Click <strong>Save and Continue</strong>.</li>
-<li>On the <strong>Test users</strong> page, click <strong>Add Users</strong> and add your Gmail address. Click <strong>Save and Continue</strong>.</li>
+<li>Go to <a href="https://console.cloud.google.com/apis/library/gmail.googleapis.com" target="_blank">console.cloud.google.com/apis/library/gmail.googleapis.com</a> and enable the Gmail API.</li>
 <li>Go to <strong>APIs &amp; Services &gt; Credentials &gt; Create Credentials &gt; OAuth 2.0 Client ID</strong>.</li>
-<li>Application type: <strong>Desktop app</strong>. Give it any name, then click <strong>Create</strong>.</li>
-<li>Click <strong>Download JSON</strong> and save the file as <code>credentials.json</code> in the project root.</li>
+<li>Application type: <strong>Desktop app</strong>. Download the JSON and save it as <code>credentials.json</code> in the project root.</li>
 </ol>
 <p>Add your recipient email to <code>.env</code>:</p>
 <pre><code language="language-text" class="language-text">RECIPIENT_EMAIL=you@gmail.com

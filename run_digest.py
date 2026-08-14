@@ -38,6 +38,8 @@ def save_env(**kwargs: str) -> None:
 
 # TODO 2: load AGENTS_MD, SKILL_MD, and GENERATE_PDF_PY using load_source()
 
+# TODO 5: define HOOKS_JSON (hooks config as a json.dumps string) and GATE_PY (gate script as a multiline string)
+
 
 def run_stream(stream) -> tuple[str, str]:
     """Process a stream of events, printing progress.
@@ -123,11 +125,12 @@ def run_stream(stream) -> tuple[str, str]:
 
 def run_digest():
     # TODO 1: create a genai.Client, call interactions.create() with agent=BASE_AGENT,
-    # agent_config={"type": "antigravity", "model": "gemini-3.6-flash"},
+    # agent_config={"type": "antigravity", "model": "gemini-3.7-flash"},
     # input="Fetch the Hacker News front page and list the top 5 stories.",
     # stream=True, environment="remote", then pass the stream to run_stream()
     # TODO 3: change environment= to a dict with type="remote" and sources=[AGENTS_MD, SKILL_MD, GENERATE_PDF_PY]
     #         and set input="Generate the digest."
+    # TODO 6: also add HOOKS_JSON → .agents/hooks.json and GATE_PY → .agents/hooks-scripts/gate.py to sources
     pass
     # TODO 4: after print(f"\nDone. environment_id={environment_id}"), call save_env() to persist both IDs
 

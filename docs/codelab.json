@@ -3,24 +3,26 @@
   "format": "html",
   "prefix": "https://storage.googleapis.com",
   "mainga": "UA-49880327-14",
-  "updated": "2026-08-04T20:01:59+01:00",
-  "id": "managed-agents-gemini-api",
-  "duration": 64,
-  "title": "Build a Managed Tech Digest Agent with the Gemini API",
-  "authors": "Saoussen Chaabnia",
-  "summary": "Build a managed agent that fetches live tech news, writes editorial summaries, and generates a PDF, powered by Managed agents on the Gemini API.",
+  "updated": "2026-08-14T10:41:21+01:00",
+  "id": "tech-digest-managed-agent",
+  "duration": 69,
+  "title": "Build a Daily Tech Digest Agent with Managed Agents on the Gemini API",
+  "authors": "Saoussen Chaabnia \u0026 Mete Atamel",
+  "summary": "Build a managed agent that fetches live tech news, writes editorial summaries, generates a PDF, delivers it via Gmail, and runs on a daily schedule, powered by Managed Agents on the Gemini API.",
   "source": "index.lab.md",
   "theme": "",
   "status": [
-    "draft"
+    "published"
   ],
   "category": [
     "ai",
+    "googlecloud",
     "geminiapi"
   ],
   "tags": [
     "web"
   ],
-  "feedback": "https://github.com/googlecodelabs/feedback/issues/new?title=[managed-agents-gemini-api]",
-  "url": "managed-agents-gemini-api"
+  "feedback": "https://github.com/googlecodelabs/feedback/issues/new?title=[tech-digest-managed-agent]",
+  "ga": "UA-52746336-1",
+  "url": "tech-digest-managed-agent"
 }

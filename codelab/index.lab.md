@@ -113,7 +113,7 @@ client = genai.Client()
 
 stream = client.interactions.create(
     agent="antigravity-preview-05-2026",
-    input="",
+    input="Generate the digest.",
     stream=True,
     environment={
         "type": "remote",
@@ -247,7 +247,7 @@ cloudshell edit run_digest.py
 
     stream = client.interactions.create(
         agent=BASE_AGENT,
-        agent_config={"type": "antigravity", "model": "gemini-3.6-flash"},
+        agent_config={"type": "antigravity", "model": "gemini-3.7-flash"},
         input="Fetch the Hacker News front page and list the top 5 stories.",
         stream=True,
         environment="remote",
@@ -263,7 +263,7 @@ cloudshell edit run_digest.py
 
 `interactions.create()` is the core call. Four parameters make it work:
 
-- **`agent=BASE_AGENT`**: selects the Antigravity agent (`antigravity-preview-05-2026`), a general-purpose managed agent powered by Gemini 3.6 Flash by default. You can configure the underlying model using `agent_config` (options: `gemini-3.6-flash`, `gemini-3.5-flash`, `gemini-3.5-flash-lite`). It comes with three built-in tools enabled by default: `code_execution` (run Bash, Python, Node.js), `google_search`, and `url_context` (fetch and read web pages). Filesystem tools (`read_file`, `write_file`, `list_files`) are enabled automatically when you pass the `environment` parameter. One call provisions a fully managed Ubuntu environment with Python 3.12, Node.js 22, git, pip, and curl pre-installed. No container to build, no deployment to run.
+- **`agent=BASE_AGENT`**: selects the Antigravity agent (`antigravity-preview-05-2026`), a general-purpose managed agent powered by Gemini 3.7 Flash by default. You can configure the underlying model using `agent_config` (options: `gemini-3.7-flash`, `gemini-3.6-flash`, `gemini-3.5-flash`, `gemini-3.5-flash-lite`). It comes with three built-in tools enabled by default: `code_execution` (run Bash, Python, Node.js), `google_search`, and `url_context` (fetch and read web pages). Filesystem tools (`read_file`, `write_file`, `list_files`) are enabled automatically when you pass the `environment` parameter. One call provisions a fully managed Ubuntu environment with Python 3.12, Node.js 22, git, pip, and curl pre-installed. No container to build, no deployment to run.
 - **`input`**: the task for this run. The agent browses Hacker News and reasons about the results.
 - **`environment="remote"`**: provisions a fresh cloud sandbox for this interaction.
 - **`stream=True`**: returns an iterable of events instead of blocking. Without it, the call waits 30-90 seconds and returns all output at once as `interaction.output_text`. With streaming you see the agent reason and act as it happens. Streaming is not an advanced feature here: it is the right default, because a 90-second black box gives you no signal about whether the agent is working or stuck.
@@ -333,10 +333,6 @@ Open each file to see what you are loading: `AGENTS.md` sets the editorial voice
 > aside positive
 >
 > **Why `AGENTS.md` instead of `system_instruction`?** The Interactions API also accepts a `system_instruction` string parameter directly. Both approaches work and are additive when used together. `AGENTS.md` is the better fit here because it lives alongside your code in the repo, is version-controlled with the rest of the project, and is always in the agent's context from the first token. Use `system_instruction` for quick per-call tweaks; use `AGENTS.md` for long-form persona definitions and guidelines you want to version alongside your agent.
-
-> aside positive
->
-> **Does `input` matter when `AGENTS.md` is loaded?** Once `AGENTS.md` is mounted via `sources`, it defines the full workflow: which sources to fetch, how to summarize, where to save the PDF. The `input` field can be empty (`""`). The agent reads `AGENTS.md` at startup and proceeds autonomously. You can still pass a prompt to override or extend the instructions for a specific run, but it is not required.
 
 Now make two more changes inside `run_digest()`:
 
@@ -437,7 +433,7 @@ The runtime reads `.agents/hooks.json` from the sandbox. Before each matching to
 
 ### What to add
 
-Open `run_digest.py` and add these two constants near the top, after the existing `load_source` calls:
+**TODO 5:** in `run_digest.py`, add these two constants near the top, after the existing `load_source` calls:
 
 ```python
 import json
@@ -471,7 +467,7 @@ else:
 """
 ```
 
-Then add two more entries to the `sources` list inside `interactions.create()`:
+**TODO 6:** add two more entries to the `sources` list inside `interactions.create()`:
 
 ```python
 {"type": "inline", "target": ".agents/hooks.json",            "content": HOOKS_JSON},
@@ -652,7 +648,7 @@ agent = client.agents.create(
     base_agent=BASE_AGENT,
     agent_config={
         "type": "antigravity",
-        "model": "gemini-3.6-flash",
+        "model": "gemini-3.7-flash",
     },
     description="Daily tech digest with editorial voice and PDF generation.",
     base_environment={
@@ -678,7 +674,7 @@ agent = client.agents.create(
 )
 ```
 
-`agent_config` sets the underlying model. `gemini-3.6-flash` is the default and the best choice for this workflow; `gemini-3.5-flash` and `gemini-3.5-flash-lite` are available if you want faster or lighter runs.
+`agent_config` sets the underlying model. `gemini-3.7-flash` is the default and the best choice for this workflow; `gemini-3.6-flash`, `gemini-3.5-flash`, and `gemini-3.5-flash-lite` are available if you want a lighter or lower-cost run.
 
 `base_environment` (not `environment`) is the key difference from the inline call in the previous step: the sources are stored on Google's side and mounted automatically on every future invocation. Run it once, not on every digest run.
 

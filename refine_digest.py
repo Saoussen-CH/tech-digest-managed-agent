@@ -10,7 +10,7 @@ load_dotenv()
 environment_id = os.environ["ENVIRONMENT_ID"]
 interaction_id  = os.environ["INTERACTION_ID"]
 
-client = genai.Client()
+client = genai.Client(http_options={"api_version": "v1beta"})
 
 print("Refining digest...", flush=True)
 

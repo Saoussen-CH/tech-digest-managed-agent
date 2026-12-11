@@ -9,7 +9,7 @@ from google import genai
 load_dotenv()
 
 trigger_id = os.environ["TRIGGER_ID"]
-client = genai.Client()
+client = genai.Client(http_options={"api_version": "v1beta"})
 
 result = client.triggers.list_executions(trigger_id=trigger_id)
 for ex in result.trigger_executions:

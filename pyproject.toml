@@ -1,10 +1,10 @@
 [project]
 name = "tech-digest-managed-agent"
 version = "0.1.0"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 dependencies = [
     "google-auth-oauthlib>=1.4.0",
-    "google-genai>=2.7.0",
+    "google-genai>=3.8.0",
     "python-dotenv>=1.2.2",
     "requests>=2.34.0",
 ]

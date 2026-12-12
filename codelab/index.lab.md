@@ -36,7 +36,7 @@ In this codelab you will build exactly that agent: from an empty function to a w
 
 ### What you'll need
 
-- Python 3.10+
+- Python 3.11+
 - A Gemini API key: [aistudio.google.com/api-keys](https://aistudio.google.com/api-keys) (free tier included; billing recommended for uninterrupted runs)
 
 ---
@@ -98,7 +98,7 @@ CMD ["uvicorn", "app:app", "--host", "0.0.0.0"]
 ```bash
 # Deploy to Cloud Run
 gcloud run deploy digest-agent \
-  --image gcr.io/your-project/digest-agent \
+  --image REGION-docker.pkg.dev/PROJECT_ID/REPOSITORY/digest-agent \
   --set-secrets GEMINI_API_KEY=gemini-key:latest \
   --memory 2Gi
 ```
@@ -109,10 +109,10 @@ That is before the agent has run once. You still own sandbox isolation (so the a
 
 ```python
 from google import genai
-client = genai.Client()
+client = genai.Client(http_options={"api_version": "v1beta"})
 
 stream = client.interactions.create(
-    agent="antigravity-preview-05-2026",
+    agent="antigravity-preview-09-2026",
     input="Generate the digest.",
     stream=True,
     environment={
@@ -243,11 +243,11 @@ cloudshell edit run_digest.py
 
 ```python
     from google import genai
-    client = genai.Client()
+    client = genai.Client(http_options={"api_version": "v1beta"})
 
     stream = client.interactions.create(
         agent=BASE_AGENT,
-        agent_config={"type": "antigravity", "model": "gemini-3.7-flash"},
+        agent_config={"type": "antigravity", "model": "gemini-4-hydrogen"},
         input="Fetch the Hacker News front page and list the top 5 stories.",
         stream=True,
         environment="remote",
@@ -259,11 +259,21 @@ cloudshell edit run_digest.py
 
 ### What each part does
 
-`genai.Client()` reads `GEMINI_API_KEY` from the environment. Everything else goes through this client.
+`genai.Client(http_options={"api_version": "v1beta"})` reads `GEMINI_API_KEY` from the environment and selects the `v1beta` API version required by Managed Agents. Everything else goes through this client.
 
 `interactions.create()` is the core call. Four parameters make it work:
 
-- **`agent=BASE_AGENT`**: selects the Antigravity agent (`antigravity-preview-05-2026`), a general-purpose managed agent powered by Gemini 3.7 Flash by default. You can configure the underlying model using `agent_config` (options: `gemini-3.7-flash`, `gemini-3.6-flash`, `gemini-3.5-flash`, `gemini-3.5-flash-lite`). It comes with three built-in tools enabled by default: `code_execution` (run Bash, Python, Node.js), `google_search`, and `url_context` (fetch and read web pages). Filesystem tools (`read_file`, `write_file`, `list_files`) are enabled automatically when you pass the `environment` parameter. One call provisions a fully managed Ubuntu environment with Python 3.12, Node.js 22, git, pip, and curl pre-installed. No container to build, no deployment to run.
+- **`agent=BASE_AGENT`**: selects the Antigravity agent
+  (`antigravity-preview-09-2026`), a general-purpose managed agent powered by
+  Gemini 4 Hydrogen by default. You can configure the underlying model using
+  `agent_config` (for example, `gemini-4-hydrogen` for fast general workflows or
+  `gemini-4-neon` for complex reasoning). It comes with three built-in
+  tools enabled by default: `code_execution` (run Bash, Python, Node.js),
+  `google_search`, and `url_context` (fetch and read web pages). Filesystem
+  tools (read, write, edit, search, and list files) are enabled automatically
+  when you pass the `environment` parameter. One call provisions a fully
+  managed Ubuntu environment with Python 3.12, Node.js 22, git, pip, and curl
+  pre-installed. No container to build, no deployment to run.
 - **`input`**: the task for this run. The agent browses Hacker News and reasons about the results.
 - **`environment="remote"`**: provisions a fresh cloud sandbox for this interaction.
 - **`stream=True`**: returns an iterable of events instead of blocking. Without it, the call waits 30-90 seconds and returns all output at once as `interaction.output_text`. With streaming you see the agent reason and act as it happens. Streaming is not an advanced feature here: it is the right default, because a 90-second black box gives you no signal about whether the agent is working or stuck.
@@ -301,7 +311,7 @@ Each line of output maps to an event from `run_stream()`:
 | `"url_context_call"` | agent fetching a URL | `[tool] url_context (https://...)` |
 | `"code_execution_call"` | agent running code in the sandbox | `[tool] run_code` |
 | `"google_search_call"` | agent searching the web | `[tool] google_search` |
-| `"function_call"` | file tools and others | `[tool] read_file (/workspace/...)` |
+| `"function_call"` | file tools and others | `[tool] view_file` |
 | `step.delta` where `delta.type == "text"` | agent writing text | streamed directly to stdout |
 
 ---
@@ -408,13 +418,11 @@ The run now takes 1-3 minutes. You should see the agent reading config files, wr
 
 ```text
 [agent started]
-  [tool] read_file (/.agents/skills/digest-pdf/SKILL.md)
-  [tool] list_files (/.agents/skills/digest-pdf/scripts)
-  [tool] read_file (/.agents/skills/digest-pdf/scripts/generate_pdf.py)
+  [tool] view_file
+  [tool] view_file
   [tool] run_code
-  [tool] write_file (/workspace/summaries.json)
+  [tool] write_to_file
   [tool] run_code
-  [tool] delete_file (/tmp/test_scrape.py)
 I have successfully generated today's tech news digest and saved the formatted document to /workspace/digest.pdf.
 Done. environment_id=4129ffd75574e308748e9425d7ec828f
 ```
@@ -476,7 +484,7 @@ else:
 
 > aside positive
 >
-> The hook script path starts with `/.agents/` (absolute) in the `command` field, but the `target` in `sources` uses a relative path (`agents/hooks-scripts/gate.py`). Both refer to the same file inside the sandbox.
+> The hook script path starts with `/.agents/` (absolute) in the `command` field, but the `target` in `sources` uses a relative path (`.agents/hooks-scripts/gate.py`). Both refer to the same file inside the sandbox.
 
 ### How hooks fire in the digest run
 
@@ -648,7 +656,7 @@ agent = client.agents.create(
     base_agent=BASE_AGENT,
     agent_config={
         "type": "antigravity",
-        "model": "gemini-3.7-flash",
+        "model": "gemini-4-hydrogen",
     },
     description="Daily tech digest with editorial voice and PDF generation.",
     base_environment={
@@ -674,7 +682,7 @@ agent = client.agents.create(
 )
 ```
 
-`agent_config` sets the underlying model. `gemini-3.7-flash` is the default and the best choice for this workflow; `gemini-3.6-flash`, `gemini-3.5-flash`, and `gemini-3.5-flash-lite` are available if you want a lighter or lower-cost run.
+`agent_config` sets the underlying model. `gemini-4-hydrogen` is the default and the best choice for this workflow; `gemini-4-neon` is available when you need deeper reasoning on complex tasks.
 
 `base_environment` (not `environment`) is the key difference from the inline call in the previous step: the sources are stored on Google's side and mounted automatically on every future invocation. Run it once, not on every digest run.
 
@@ -718,8 +726,8 @@ You should see the same live stream as the inline run, but the call carries no s
 
 ```text
 [agent started]
-  [tool] read_file
-  [tool] write_file
+  [tool] view_file
+  [tool] write_to_file
   [tool] run_code
 I have successfully created today's tech news digest.
 Done. environment_id=9a1c3e02-...
@@ -823,7 +831,7 @@ uv run python send_digest.py
 ```text
 Sending digest...
 [agent started]
-  [tool] read_file (/workspace/summaries.json)
+  [tool] view_file
   [tool] run_code
   [tool] run_code
 Email sent successfully.
@@ -994,4 +1002,3 @@ You built a managed agent from scratch, one concept at a time. Here is what each
 ### Next steps
 
 - Read the [Managed agents on the Gemini API documentation](https://ai.google.dev/gemini-api/docs/managed-agents-quickstart)
-

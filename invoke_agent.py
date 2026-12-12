@@ -8,7 +8,7 @@ from run_digest import run_stream, save_env
 
 load_dotenv()
 
-client = genai.Client()
+client = genai.Client(http_options={"api_version": "v1beta"})
 
 print("Invoking saved agent my-digest...", flush=True)
 

@@ -35,7 +35,7 @@ TOKEN_FILE = Path(".gmail_token.json")
 #   with flow.run_local_server(port=8080, open_browser=False) and save.
 raise NotImplementedError("Fill in TODO 1 before running this file.")
 
-client = genai.Client()
+client = genai.Client(http_options={"api_version": "v1beta"})
 print("Sending digest...", flush=True)
 
 stream = client.interactions.create(

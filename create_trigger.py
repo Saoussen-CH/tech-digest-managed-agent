@@ -12,7 +12,7 @@ from run_digest import save_env
 
 load_dotenv()
 
-client = genai.Client()
+client = genai.Client(http_options={"api_version": "v1beta"})
 recipient = os.environ["RECIPIENT_EMAIL"]
 
 # Read OAuth credentials so the agent can get a fresh access token each run.

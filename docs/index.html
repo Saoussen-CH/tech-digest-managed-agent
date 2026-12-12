@@ -20,8 +20,9 @@
   </style>
 </head>
 <body>
-  <google-codelab-analytics ga4id=""></google-codelab-analytics>
-  <google-codelab codelab-ga4id=""
+  <google-codelab-analytics gaid="UA-49880327-14" ga4id=""></google-codelab-analytics>
+  <google-codelab codelab-gaid="UA-52746336-1"
+                  codelab-ga4id=""
                   id="tech-digest-managed-agent"
                   title="Build a Daily Tech Digest Agent with Managed Agents on the Gemini API"
                   environment="web"
@@ -611,6 +612,9 @@ Done. environment_id=9a1c3e02-...
 <li>Go to <strong>APIs &amp; Services &gt; Credentials &gt; Create Credentials &gt; OAuth 2.0 Client ID</strong>.</li>
 <li>Application type: <strong>Desktop app</strong>. Download the JSON and save it as <code>credentials.json</code> in the project root.</li>
 </ol>
+<p>If Google asks you to configure the OAuth consent screen first, choose <strong>External</strong>, fill in the app name and your email, and under <strong>Test users</strong> add the Gmail address you will sign in with. While the app is in <strong>Testing</strong> status, only test users can sign in.</p>
+<aside class="warning"><p><strong>Testing mode: the refresh token expires after 7 days.</strong> For an External app in <strong>Testing</strong> status, Google issues Gmail refresh tokens that expire 7 days after you sign in. After that, <code>send_digest.py</code> and the scheduled trigger fail with <code>invalid_grant</code>. To fix it, delete <code>.gmail_token.json</code> and run <code>send_digest.py</code> again to sign in. To remove the limit, set the app&#39;s publishing status to <strong>In production</strong> under <strong>Google Auth Platform &gt; Audience</strong>. For personal use you can skip verification: Google shows an &#34;unverified app&#34; warning that you click through when you sign in.</p>
+</aside>
 <p>Add your recipient email to <code>.env</code>:</p>
 <pre><code language="language-text" class="language-text">RECIPIENT_EMAIL=you@gmail.com
 </code></pre>
@@ -723,7 +727,7 @@ Trigger:    client.triggers.create() → runs every morning, automatically
 <aside class="special"><p><strong><code>schedule</code></strong><strong> is a standard cron expression. </strong><code>"0 9 * * *"</code> means 9:00am every day. Adjust to your timezone using <code>time_zone</code> (IANA format, e.g. <code>"America/New_York"</code>, <code>"Europe/Paris"</code>).</p>
 </aside>
 <p><code>execution_timeout_seconds=600</code> is the default timeout. <code>max_consecutive_failures=3</code> pauses the trigger automatically after 3 failed runs in a row (the API default is 5; 3 is more conservative for a workshop).</p>
-<p>The <code>sources</code> list injects <code>.gmail_creds.json</code> into the sandbox at <code>/workspace/.gmail_creds.json</code>. The agent reads it, exchanges the refresh token for a fresh access token, and calls the Gmail API. Refresh tokens do not expire, so this works on every scheduled run without any manual token refresh.</p>
+<p>The <code>sources</code> list injects <code>.gmail_creds.json</code> into the sandbox at <code>/workspace/.gmail_creds.json</code>. The agent reads it, exchanges the refresh token for a fresh access token, and calls the Gmail API. Unlike the one-hour access token, the refresh token stays valid across runs, so the schedule needs no manual token refresh. The exception: if your OAuth app is still in <strong>Testing</strong> status, the refresh token expires after 7 days and the scheduled email stops (see the note in <strong>Send via Gmail</strong>). Publish the app to production before relying on a daily schedule.</p>
 <p>Remove the <code>raise NotImplementedError</code> line after adding the call.</p>
 <h2 is-upgraded>Verify</h2>
 <pre><code language="language-bash" class="language-bash">uv run python create_trigger.py

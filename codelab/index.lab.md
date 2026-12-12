@@ -751,6 +751,12 @@ Enable the Gmail API in your GCP project and create an OAuth 2.0 client ID:
 2. Go to **APIs & Services > Credentials > Create Credentials > OAuth 2.0 Client ID**.
 3. Application type: **Desktop app**. Download the JSON and save it as `credentials.json` in the project root.
 
+If Google asks you to configure the OAuth consent screen first, choose **External**, fill in the app name and your email, and under **Test users** add the Gmail address you will sign in with. While the app is in **Testing** status, only test users can sign in.
+
+> aside negative
+>
+> **Testing mode: the refresh token expires after 7 days.** For an External app in **Testing** status, Google issues Gmail refresh tokens that expire 7 days after you sign in. After that, `send_digest.py` and the scheduled trigger fail with `invalid_grant`. To fix it, delete `.gmail_token.json` and run `send_digest.py` again to sign in. To remove the limit, set the app's publishing status to **In production** under **Google Auth Platform > Audience**. For personal use you can skip verification: Google shows an "unverified app" warning that you click through when you sign in.
+
 Add your recipient email to `.env`:
 
 ```text
@@ -902,7 +908,7 @@ trigger = client.triggers.create(
 
 `execution_timeout_seconds=600` is the default timeout. `max_consecutive_failures=3` pauses the trigger automatically after 3 failed runs in a row (the API default is 5; 3 is more conservative for a workshop).
 
-The `sources` list injects `.gmail_creds.json` into the sandbox at `/workspace/.gmail_creds.json`. The agent reads it, exchanges the refresh token for a fresh access token, and calls the Gmail API. Refresh tokens do not expire, so this works on every scheduled run without any manual token refresh.
+The `sources` list injects `.gmail_creds.json` into the sandbox at `/workspace/.gmail_creds.json`. The agent reads it, exchanges the refresh token for a fresh access token, and calls the Gmail API. Unlike the one-hour access token, the refresh token stays valid across runs, so the schedule needs no manual token refresh. The exception: if your OAuth app is still in **Testing** status, the refresh token expires after 7 days and the scheduled email stops (see the note in **Send via Gmail**). Publish the app to production before relying on a daily schedule.
 
 Remove the `raise NotImplementedError` line after adding the call.
 
